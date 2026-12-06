@@ -29,13 +29,13 @@ COMMANDS = ("finetune",)
 
 RECIPES = {
     "dino": {"pooling": "cls", "bnneck": True, "kind": "arcface", "scale": 32.0, "margin": 0.3, "sub_centers": 3,
-             "ce": 1.0, "triplet": 0.0, "circle_pair": 0.0, "optimiser": "adamw", "lr": 2e-5, "head_lr": 1e-3,
-             "weight_decay": 0.05, "warmup_iters": 100, "freeze_iters": 0, "delay_epochs": 0, "epochs": 15,
-             "ids_per_batch": 16, "per_id": 4, "aug": "light"},
+             "ce": 1.0, "triplet": 0.0, "circle_pair": 0.0, "optimiser": "adamw", "lr": 1e-5, "head_lr": 1e-3,
+             "weight_decay": 0.05, "warmup_iters": 50, "freeze_iters": 300, "delay_epochs": 0, "epochs": 15,
+             "ids_per_batch": 12, "per_id": 4, "aug": "light"},
     "paper": {"pooling": "gem", "bnneck": True, "kind": "cosface", "scale": 64.0, "margin": 0.35, "sub_centers": 1,
               "ce": 1.0, "triplet": 1.0, "circle_pair": 1.0, "optimiser": "adam", "lr": 3.5e-4, "head_lr": 3.5e-4,
               "weight_decay": 5e-4, "warmup_iters": 160, "freeze_iters": 400, "delay_epochs": 5, "epochs": 35,
-              "ids_per_batch": 20, "per_id": 4, "aug": "paper"},
+              "ids_per_batch": 16, "per_id": 4, "aug": "paper"},
 }
 
 
@@ -87,6 +87,7 @@ class TrainConfig:
                 "single training scale per run; the paper fuses 224/256/288 runs",
                 "no mixed precision (MPS)",
                 "warm-up and backbone-freeze iteration counts scaled to the smaller train set",
+                "batch 16 x 4 instead of 20 x 4 to fit 16 GB unified memory",
             ]
         return config
 
