@@ -49,6 +49,15 @@ describe("capture API boundary", () => {
     expect(item.thumb_url).toBe("frame_t.webp");
     expect(item).not.toHaveProperty("instances");
   });
+  it("falls back to the upload's own photo for one with no animal boxes (queued, failed, no animal)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(ok({ items: [
+      { capture_id: "q", processing_state: "queued", sighting_ids: [], instances: [], groups: [], revision: 0, preview_thumb_url: "own_t.webp" },
+      { capture_id: "n", processing_state: "no_animal", sighting_ids: [], instances: [], groups: [], revision: 1, preview_thumb_url: "own2_t.webp" },
+      { capture_id: "clip", processing_state: "queued", sighting_ids: [], instances: [], groups: [], revision: 0, preview_thumb_url: null }] })));
+    const items = (await getCaptures()).sightings;
+    expect(items.map((i) => i.thumb_url)).toEqual(["own_t.webp", "own2_t.webp", undefined]);
+    expect(items[0]).not.toHaveProperty("preview_thumb_url");
+  });
   it("sends a complete revision-checked publication review", async () => {
     const fetch = vi.fn().mockResolvedValue(ok({ capture_id: "c", sighting_ids: ["a", "b"], processing_state: "ready" }));
     vi.stubGlobal("fetch", fetch);
