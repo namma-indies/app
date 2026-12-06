@@ -247,20 +247,27 @@ def fit_logistic(x, y, *, iterations=200, l2_penalty=1e-3):
     mean, std = x.mean(0), x.std(0) + 1e-9
     z = np.c_[(x - mean) / std, np.ones(len(x))]
     weights = np.zeros(z.shape[1])
-    for _ in range(iterations):
-        p = 1 / (1 + np.exp(-z @ weights))
-        gradient = z.T @ (p - y) + l2_penalty * np.r_[weights[:-1], 0]
-        hessian = (z * (p * (1 - p))[:, None]).T @ z + l2_penalty * np.diag(np.r_[np.ones(z.shape[1] - 1), 0])
-        step = np.linalg.solve(hessian, gradient)
-        weights -= step
-        if np.abs(step).max() < 1e-10:
-            break
+    with np.errstate(all="ignore"):   # Accelerate BLAS emits spurious matmul warnings on macOS
+        for _ in range(iterations):
+            p = 1 / (1 + np.exp(-z @ weights))
+            gradient = z.T @ (p - y) + l2_penalty * np.r_[weights[:-1], 0]
+            hessian = (z * (p * (1 - p))[:, None]).T @ z + l2_penalty * np.diag(np.r_[np.ones(z.shape[1] - 1), 0])
+            step = np.linalg.solve(hessian, gradient)
+            weights -= step
+            if np.abs(step).max() < 1e-10:
+                break
+    if not np.isfinite(weights).all():
+        raise ValueError("logistic fusion did not converge")
     return {"mean": mean.tolist(), "std": std.tolist(), "weights": weights.tolist()}
 
 
 def apply_logistic(model, x):
     x = (np.asarray(x, np.float64) - model["mean"]) / model["std"]
-    return np.c_[x, np.ones(len(x))] @ np.asarray(model["weights"])
+    with np.errstate(all="ignore"):
+        out = np.c_[x, np.ones(len(x))] @ np.asarray(model["weights"])
+    if not np.isfinite(out).all():
+        raise ValueError("non-finite fused score")
+    return out
 
 
 def fusion(args, log):

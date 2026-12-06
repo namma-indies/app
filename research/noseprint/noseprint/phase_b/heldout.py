@@ -22,7 +22,7 @@ from .protocol import Protocol, hard_impostors, trial_from_list, trial_to_list, 
 from .scoring import Whitening, assemble, cosine_scores, l2
 from .sweep import apply_head, apply_logistic, load_head, parse_group, spec_text
 
-COMMANDS = ("freeze", "hard-impostors", "heldout")
+COMMANDS = ("freeze", "validate", "hard-impostors", "heldout")
 LOCK_NAME = "heldout-lock.json"
 
 
@@ -58,6 +58,13 @@ def add_parser(commands):
     hard.add_argument("--out", type=Path, required=True)
     hard.add_argument("--neighbours", type=int, default=5)
     hard.add_argument("--threads", type=int, default=4)
+
+    validate = commands.add_parser("validate", help="score validation pairs for a frozen method; dumps scores for fusion")
+    validate.add_argument("--protocol", type=Path, required=True)
+    validate.add_argument("--cache", type=Path, required=True)
+    validate.add_argument("--method", type=Path, required=True)
+    validate.add_argument("--sift", type=Path, help="SIFT scores JSON if the method fuses")
+    validate.add_argument("--out", type=Path, required=True)
 
     held = commands.add_parser("heldout", help="score held-out pairs once for frozen methods")
     held.add_argument("--protocol", type=Path, required=True)
@@ -250,5 +257,21 @@ def heldout(args, log):
     return 0
 
 
+def validate(args, log):
+    from .scoring import evaluate_trials
+    proto = Protocol.load(_outside(args.protocol))
+    method = FrozenMethod(args.method, FeatureCache(_outside(args.cache)))
+    trials = proto.trials("validation")
+    sift = json.loads(Path(args.sift).read_text())["scores"]["validation"] if args.sift else None
+    scores = method.scores(trials, sift)
+    metrics = evaluate_trials(scores, trials)
+    payload = {"stage": "validate", "cohort": "validation", "method": method.payload["name"], "method_file_sha256": method.sha256,
+               "metrics": {view: value.row() for view, value in metrics.items()},
+               "scores": {"validation": {f"{trial.left}|{trial.right}": float(score) for trial, score in zip(trials, scores)}}}
+    write_private_json(_outside(args.out), payload)
+    log(f"{method.payload['name']}: {payload['metrics']['exclude_near_duplicate_genuine']}")
+    return 0
+
+
 def run(args, log):
-    return {"freeze": freeze, "hard-impostors": hard_view, "heldout": heldout}[args.command](args, log)
+    return {"freeze": freeze, "validate": validate, "hard-impostors": hard_view, "heldout": heldout}[args.command](args, log)
