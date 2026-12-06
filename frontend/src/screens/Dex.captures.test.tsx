@@ -29,6 +29,38 @@ async function journal() {
   return screen.findByText(/YOUR GUIDE/);
 }
 
+describe("what the map does not show", () => {
+  it("tells a first-time uploader the upload is safe, not that they have no sightings", async () => {
+    load([], [upload("q", "queued")]);
+    expect(await screen.findByText(/YOUR UPLOAD IS SAFE/)).toBeInTheDocument();
+    expect(screen.queryByText(/NO SIGHTINGS YET/)).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("1 upload not on the map");
+    await userEvent.click(screen.getByRole("button", { name: "See it in the Journal" }));
+    expect(await screen.findByText(/YOUR GUIDE/)).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "Upload in progress" })).toBeInTheDocument();
+  });
+
+  it.each(["no_animal", "failed"] as const)("does not promise a pin to a %s upload, which waiting cannot give", async (state) => {
+    load([], [upload("t", state)]);
+    expect(await screen.findByText(/YOUR UPLOAD IS SAVED/)).toBeInTheDocument();
+    expect(screen.queryByText(/once it has been read/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).not.toHaveTextContent(/yet/i);
+  });
+
+  it("says so over the map when uploads are still being read and a sighting has no place", async () => {
+    load([sighting("a"), sighting("b", { lat: null, lng: null })],
+      [upload("q", "processing"), upload("n", "no_animal")]);
+    expect(await screen.findByText("2 map observations")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("2 uploads not on the map · 1 sighting with no place");
+  });
+
+  it("is silent when everything is on the map", async () => {
+    load([sighting("a")], [upload("c", "ready", { sighting_ids: ["a"] })]);
+    expect(await screen.findByText("1 map observations")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
+
 describe("uploads in the Journal", () => {
   it("shows an upload that needs you as a highlighted Journal entry, and nothing on the map", async () => {
     load([sighting("a")], [upload("held", "needs_review", { thumb_url: "held_thumb.webp" })]);

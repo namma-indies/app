@@ -231,9 +231,35 @@ export default function Dex({ onUnauthorized }: { onUnauthorized: () => void }) 
   // only when it isn't the viewer's own.
   let mapBody;
   let showingMap = false;
+  // The map can only draw a sighting that has a place and exists: an upload
+  // still being read, and one logged with no place, are in the Journal and
+  // nowhere on it. Say so, rather than let the first tab look empty.
+  const placeless = sightings.filter((s) => s.lat == null || s.lng == null).length;
+  const offMap = [
+    pendingUploads.length > 0 ? `${pendingUploads.length} upload${pendingUploads.length === 1 ? "" : "s"} not on the map` : "",
+    placeless > 0 ? `${placeless} sighting${placeless === 1 ? "" : "s"} with no place` : "",
+  ].filter(Boolean).join(" · ");
+  const offMapNote = offMap ? (
+    <p className="hint" role="status">
+      {offMap}. <button className="link-btn" onClick={() => setView("journal")}>See {pendingUploads.length + placeless === 1 ? "it" : "them"} in the Journal</button>
+    </p>
+  ) : null;
   if (scope === "mine") {
     mapBody =
-      sightings.length === 0 ? (
+      sightings.length === 0 && pendingUploads.length > 0 ? (
+        // A first upload still on its way is not "no sightings". Only one
+        // still being read is promised a pin: a no-animal or failed upload
+        // will not get one by waiting, so it is only told where it is.
+        <div className="empty-state">
+          <span className="big">🐾</span>
+          {pendingUploads.some((c) => isProcessing(c.processing_state)) ? (
+            <>YOUR UPLOAD IS SAFE —<br />IT SHOWS HERE ONCE IT HAS BEEN READ</>
+          ) : (
+            <>YOUR UPLOAD IS SAVED —<br />FIND IT IN THE JOURNAL</>
+          )}
+          {offMapNote}
+        </div>
+      ) : sightings.length === 0 ? (
         // Reachable, and worth reaching: a brand-new tester has nothing of
         // their own yet, and pointing them at EVERYONE is far better than a
         // dead end. This used to short-circuit the whole view.
@@ -246,7 +272,10 @@ export default function Dex({ onUnauthorized }: { onUnauthorized: () => void }) 
           </button>
         </div>
       ) : (
-        <DogMap sightings={sightings} />
+        <>
+          {offMapNote}
+          <DogMap sightings={sightings} />
+        </>
       );
     showingMap = sightings.length > 0;
   } else if (everyoneError) {
