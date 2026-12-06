@@ -1,7 +1,10 @@
 """Fine-tune a backbone with a metric-learning head on train dogs; select on validation.
 
 Two recipes:
-- `dino`: DINOv2 ViT, CLS pooling, BN neck, sub-center ArcFace + smoothed CE, AdamW.
+- `dino`: DINOv2 ViT, CLS pooling, BN neck, ArcFace + smoothed CE, AdamW, backbone
+  frozen for the first iterations, batches of 24 identities x 2 photos. On these
+  features an ArcFace margin from random initialisation does not converge with
+  12 x 4 identity batches (loss rises); 24 x 2 or random batches converge.
 - `paper`: a compact re-implementation of the Pet-ReID-IMAG (fast-reid) recipe:
   ResNeSt backbone, GeM pooling, BN neck, cosine-softmax + pair-wise circle loss
   + batch-hard triplet + smoothed CE, Adam with warm-up, frozen backbone for the
@@ -28,10 +31,10 @@ from .scoring import cosine_scores, evaluate_trials, l2
 COMMANDS = ("finetune",)
 
 RECIPES = {
-    "dino": {"pooling": "cls", "bnneck": True, "kind": "arcface", "scale": 32.0, "margin": 0.3, "sub_centers": 3,
+    "dino": {"pooling": "cls", "bnneck": True, "kind": "arcface", "scale": 32.0, "margin": 0.3, "sub_centers": 1,
              "ce": 1.0, "triplet": 0.0, "circle_pair": 0.0, "optimiser": "adamw", "lr": 1e-5, "head_lr": 1e-3,
              "weight_decay": 0.05, "warmup_iters": 50, "freeze_iters": 300, "delay_epochs": 0, "epochs": 15,
-             "ids_per_batch": 12, "per_id": 4, "aug": "light"},
+             "ids_per_batch": 24, "per_id": 2, "aug": "light"},
     "paper": {"pooling": "gem", "bnneck": True, "kind": "cosface", "scale": 64.0, "margin": 0.35, "sub_centers": 1,
               "ce": 1.0, "triplet": 1.0, "circle_pair": 1.0, "optimiser": "adam", "lr": 3.5e-4, "head_lr": 3.5e-4,
               "weight_decay": 5e-4, "warmup_iters": 160, "freeze_iters": 400, "delay_epochs": 5, "epochs": 35,
