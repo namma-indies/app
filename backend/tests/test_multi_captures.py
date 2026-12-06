@@ -591,3 +591,32 @@ async def test_db_old_worker_without_tracks_keeps_the_old_meaning(migrated_db):
     assert all(h.confidence is None for h in status.animal_hints)
     assert not await conn.fetchval("SELECT count(*) FROM capture_tracks WHERE capture_id=$1",cid)
 
+
+
+async def test_every_upload_has_its_own_preview_before_any_animal_is_found(migrated_db):
+    """A queued, no-animal or failed upload showed "No preview yet" in the
+    Journal: its picture came only from detected animal boxes."""
+    from app.routes.capture import get_capture
+    conn = migrated_db
+    body = result(count=0)
+    oid,cid,jid,storage = await seed(conn,body)
+    # Not yet read: the source photo is all there is, and it is enough.
+    status = await get_capture(cid,oid,conn,storage)
+    assert not status.instances
+    source = body.frames[0].photo_id
+    assert status.preview_thumb_url == f"signed:source/{source}_thumb.webp"
+    await complete_capture_job(conn,storage,jid,body)
+    status = await get_capture(cid,oid,conn,storage)
+    assert status.processing_state == "no_animal" and not status.instances
+    assert status.preview_thumb_url == f"signed:source/{source}_thumb.webp"
+    # Someone else's upload is no preview of yours.
+    with pytest.raises(HTTPException):
+        await get_capture(cid,uuid4(),conn,storage)
+
+
+async def test_a_capture_with_no_photo_yet_has_no_preview(migrated_db):
+    """A clip is not a photo until its frames are read; nothing to show, nothing invented."""
+    from app.routes.capture import get_capture
+    conn = migrated_db
+    oid,cid,jid,storage = await seed(conn,result(count=0),kind="video")
+    assert (await get_capture(cid,oid,conn,storage)).preview_thumb_url is None
