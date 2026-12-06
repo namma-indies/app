@@ -1,0 +1,6 @@
+#!/usr/bin/env python3
+"""Run from this folder's separate Python environment."""
+
+from noseprint.cli import main
+
+raise SystemExit(main())
