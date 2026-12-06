@@ -303,6 +303,8 @@ def add_parser(commands):
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--max-train-dogs", type=int, help="debugging only; truncates the train cohort")
     parser.add_argument("--no-pretrained", action="store_true", help="tests only: random initial weights, no download")
+    parser.add_argument("--grad-checkpoint", action="store_true",
+                        help="activation checkpointing in the backbone; same maths, less memory, slower (not part of the recipe)")
     parser.add_argument("--pause-on-battery-below", type=int, default=0,
                         help="after an epoch checkpoint, exit with code 75 if on battery below this percent")
     for key, value in RECIPES["dino"].items():
@@ -348,6 +350,11 @@ def finetune(args, log):
     loader = DataLoader(dataset, batch_sampler=sampler, num_workers=args.workers,
                         persistent_workers=args.workers > 0, pin_memory=False)
     model = EmbeddingModel(config)
+    if getattr(args, "grad_checkpoint", False):
+        if not hasattr(model.backbone, "set_grad_checkpointing"):
+            raise ValueError("backbone does not support gradient checkpointing")
+        model.backbone.set_grad_checkpointing(True)
+        log("gradient checkpointing on")
     classifier = CosineClassifier(model.dim, len(dogs), kind=config.kind, scale=config.scale,
                                   margin=config.margin, sub_centers=config.sub_centers)
     model.module.to(device)
