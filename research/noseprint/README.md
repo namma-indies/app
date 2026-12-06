@@ -338,6 +338,70 @@ gates as the capture bench. Neither view claims verified anatomy or no occlusion
 Many small released crops failing a clinic capture gate is a dataset/capture
 mismatch, not a measured clinic capture failure rate.
 
+## Phase B: trained matchers on the same split
+
+Phase B ([#249](https://github.com/namma-indies/app/issues/249)) asks whether a
+permissively licensed, trained matcher beats the 2022 challenge entries on a
+fair comparison. It lives in `noseprint/phase_b/` and is run as
+`python -m noseprint.phase_b <command>`. It needs
+`requirements-phase-b.txt` (PyTorch, torchvision, timm) in the separate bench
+environment; MPS, CUDA and CPU all work. Nothing trained here ships.
+
+**Protocol, frozen before any held-out scoring.** `protocol` rebuilds the Phase
+A seed-236 cohorts and the identical held-out pair list (same cohort and
+dataset digests as the Phase A report), and splits the 3,000 calibration dogs
+once more, dog-disjoint and deterministic, into train and validation dogs
+(validation fraction 0.2). Train dogs train models; validation pairs select
+every backbone, pooling, preprocessing, test-time augmentation, head, epoch and
+fusion weight, and calibrate the frozen thresholds. Held-out pairs are scored
+once, by `heldout`, for methods written by `freeze` into hashed JSON files.
+`heldout` keeps a lock in its work directory and refuses a second run unless
+`--override-guard --reason TEXT` is given; the reason is logged in the lock and
+the report. The secondary `hard-impostors` view picks, for every held-out
+genuine pair, the most similar other-dog images under the frozen Phase A
+DINOv2-S ONNX score, so that impostors are look-alikes rather than random dogs.
+
+**Commands.** `extract` caches frozen-backbone features (three poolings per
+crop) for a spec `BACKBONE@SIZE:RESIZE:COLOR[:flip]`; only backbones on the
+licence-reviewed list in `features.py` load. `sweep-frozen` compares spec
+groups (members joined by `+` are averaged as test-time augmentation),
+poolings and PCA whitening fitted on train dogs, on validation pairs.
+`train-head` fits a small sub-center ArcFace/CosFace/circle head on cached
+train-dog features. `sift` scores pair lists with the Phase A SIFT matcher and
+`fusion` fits a two-feature logistic fusion with a dog-disjoint two-fold check
+inside validation. `finetune` trains a backbone end to end with recipe `dino`
+(DINOv2, CLS, BN neck, sub-center ArcFace) or `paper` (a compact
+re-implementation of the Pet-ReID-IMAG recipe: ResNeSt, GeM, BN neck,
+cosine-softmax + pair-wise circle + batch-hard triplet + smoothed CE, Adam,
+warm-up, frozen backbone for the first iterations, delayed cosine decay, P x K
+identity batches and that config's augmentation list). Runs checkpoint every
+epoch and resume from `last.pt`; `best.pt` is the validation-selected model
+and is loaded into the feature cache by hash (`:ckpt=SHA256`).
+
+```sh
+P=~/.cache/noseprint   # private cache outside the checkout; never committed
+python -m noseprint.phase_b protocol $P/data/dir_train --out $P/runs/protocol.json
+python -m noseprint.phase_b extract --protocol $P/runs/protocol.json --cache $P/features \
+  --backbone vit_small_patch14_dinov2.lvd142m --flip
+python -m noseprint.phase_b sweep-frozen --protocol $P/runs/protocol.json --cache $P/features \
+  --group "vit_small_patch14_dinov2.lvd142m@224:full:rgb+vit_small_patch14_dinov2.lvd142m@224:full:rgb:flip" \
+  --whiten-dims 0 128 --out $P/results/sweep.json
+python -m noseprint.phase_b finetune --protocol $P/runs/protocol.json --run-dir $P/runs/resnest50 \
+  --backbone resnest50d.in1k --recipe paper --size 224
+python -m noseprint.phase_b freeze --name ours --group "..." --pooling cls --head $P/runs/head.pt \
+  --protocol $P/runs/protocol.json --cache $P/features --out $P/runs/method-ours.json
+python -m noseprint.phase_b heldout --protocol $P/runs/protocol.json --cache $P/features \
+  --method $P/runs/method-ours.json $P/runs/method-paper.json --hard $P/runs/hard-impostors.json \
+  --sift $P/results/sift.json --work-dir $P/runs --out $P/results/heldout.json
+```
+
+Every report carries the protocol, method and hard-view digests. Metrics and
+dog-cluster intervals are the Phase A ones (`metrics.py`, `uncertainty.py`).
+The challenge numbers published in 2022 come from official hard pairs with
+private labels; this split uses random impostors, so only the head-to-head on
+the same held-out pairs is a fair comparison. The Phase B report is
+[PHASE_B_REPORT.md](PHASE_B_REPORT.md).
+
 ## Tests
 
 ```sh
@@ -349,9 +413,12 @@ NOSEPRINT_RUN_WEIGHT_TESTS=1 NOSEPRINT_DINOV2_WEIGHTS=/tmp/dinov2_vits14.onnx \
 ```
 
 Default tests use generated arrays only, block network connections, and skip
-the weight-dependent test even if a model happens to exist. The separate
-`Nose-print research bench / synthetic` CI job installs only core/test
-requirements, has a five-minute cap, and changes no backend CI job.
+the weight-dependent test even if a model happens to exist. Phase B tests use
+a tiny untrained timm CNN on generated 64 px images and exercise the protocol,
+feature cache, heads, trainer resume, freeze and the one-run guard. The separate
+`Nose-print research bench / synthetic` CI job installs the core/test
+requirements plus CPU-only PyTorch, torchvision and timm, has a fifteen-minute
+cap, downloads no weights, and changes no backend CI job.
 
 ## Licences
 
