@@ -248,6 +248,24 @@ def lr_factor(iteration, epoch, iters_per_epoch, config: TrainConfig):
     return 0.002 + 0.998 * 0.5 * (1 + math.cos(math.pi * min(1.0, done / total)))
 
 
+PAUSED_EXIT_CODE = 75
+
+
+def battery_discharging_below(threshold):
+    """macOS only: True when on battery and below `threshold` percent. Elsewhere False."""
+    import platform
+    import re
+    import subprocess
+    if threshold <= 0 or platform.system() != "Darwin":
+        return False
+    try:
+        text = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    match = re.search(r"(\d+)%;\s*(\w+)", text)
+    return bool(match) and match.group(2) == "discharging" and int(match.group(1)) < threshold
+
+
 def validation_metrics(model, proto, trials, device, config, batch_size=64):
     import torch
     from ..capture import read_image
@@ -264,6 +282,14 @@ def validation_metrics(model, proto, trials, device, config, batch_size=64):
     return evaluate_trials(cosine_scores(embeddings, trials), trials)
 
 
+def _save_atomic(payload, path: Path):
+    import torch
+    tmp = path.with_name(path.name + ".tmp")
+    torch.save(payload, tmp)
+    tmp.chmod(0o600)
+    tmp.replace(path)
+
+
 def add_parser(commands):
     parser = commands.add_parser("finetune", help="train a backbone on train dogs, select on validation")
     parser.add_argument("--protocol", type=Path, required=True)
@@ -277,6 +303,8 @@ def add_parser(commands):
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--max-train-dogs", type=int, help="debugging only; truncates the train cohort")
     parser.add_argument("--no-pretrained", action="store_true", help="tests only: random initial weights, no download")
+    parser.add_argument("--pause-on-battery-below", type=int, default=0,
+                        help="after an epoch checkpoint, exit with code 75 if on battery below this percent")
     for key, value in RECIPES["dino"].items():
         if key == "aug":
             parser.add_argument("--aug", choices=("none", "light", "paper"))
@@ -392,13 +420,14 @@ def finetune(args, log):
             f"auc={primary.auc:.4f} fnmr@1e-2={primary.fnmr[1e-2]:.4f} fnmr@1e-3={primary.fnmr[1e-3]:.4f}")
         if best_key is None or list(primary.key) < list(best_key):
             best_key = list(primary.key)
-            torch.save({"config": asdict(config), "module": model.module.state_dict(), "epoch": epoch + 1,
-                        "validation": {view: value.row() for view, value in metrics.items()}}, best_path)
-            best_path.chmod(0o600)
-        torch.save({"config": asdict(config), "module": model.module.state_dict(), "classifier": classifier.state_dict(),
-                    "optimiser": optimiser.state_dict(), "epoch": epoch + 1, "iteration": iteration,
-                    "best_key": best_key}, state_path)
-        state_path.chmod(0o600)
+            _save_atomic({"config": asdict(config), "module": model.module.state_dict(), "epoch": epoch + 1,
+                          "validation": {view: value.row() for view, value in metrics.items()}}, best_path)
+        _save_atomic({"config": asdict(config), "module": model.module.state_dict(), "classifier": classifier.state_dict(),
+                      "optimiser": optimiser.state_dict(), "epoch": epoch + 1, "iteration": iteration,
+                      "best_key": best_key}, state_path)
+        if epoch + 1 < config.epochs and battery_discharging_below(args.pause_on_battery_below):
+            log(f"PAUSED after epoch {epoch + 1}: on battery below {args.pause_on_battery_below}%; resume later")
+            return PAUSED_EXIT_CODE
     digest = hashlib.sha256(best_path.read_bytes()).hexdigest()
     log(f"best checkpoint sha256 {digest}")
     summary_path = args.run_dir / "summary.json"
