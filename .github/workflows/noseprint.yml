@@ -1,0 +1,37 @@
+name: Nose-print research bench
+
+on:
+  pull_request:
+    paths:
+      - research/noseprint/**
+      - .github/workflows/noseprint.yml
+  push:
+    branches: [main]
+    paths:
+      - research/noseprint/**
+      - .github/workflows/noseprint.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: noseprint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: research/noseprint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: research/noseprint/requirements*.txt
+      - run: python -m pip install -r requirements-test.txt
+      - name: Synthetic tests only; no model or photo downloads
+        run: python -m pytest -q -rs

@@ -1,0 +1,11 @@
+# Captures, annotations, model files and private results live outside this repo.
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.onnx
+*.json
+data/
+results/
+weights/
+.pytest_cache/
