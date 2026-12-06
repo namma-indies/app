@@ -236,7 +236,7 @@ export default function Dex({ onUnauthorized }: { onUnauthorized: () => void }) 
   // nowhere on it. Say so, rather than let the first tab look empty.
   const placeless = sightings.filter((s) => s.lat == null || s.lng == null).length;
   const offMap = [
-    pendingUploads.length > 0 ? `${pendingUploads.length} upload${pendingUploads.length === 1 ? "" : "s"} not on the map yet` : "",
+    pendingUploads.length > 0 ? `${pendingUploads.length} upload${pendingUploads.length === 1 ? "" : "s"} not on the map` : "",
     placeless > 0 ? `${placeless} sighting${placeless === 1 ? "" : "s"} with no place` : "",
   ].filter(Boolean).join(" · ");
   const offMapNote = offMap ? (
@@ -247,11 +247,16 @@ export default function Dex({ onUnauthorized }: { onUnauthorized: () => void }) 
   if (scope === "mine") {
     mapBody =
       sightings.length === 0 && pendingUploads.length > 0 ? (
-        // A first upload still on its way is not "no sightings".
+        // A first upload still on its way is not "no sightings". Only one
+        // still being read is promised a pin: a no-animal or failed upload
+        // will not get one by waiting, so it is only told where it is.
         <div className="empty-state">
           <span className="big">🐾</span>
-          YOUR UPLOAD IS SAFE —<br />
-          IT SHOWS HERE ONCE IT HAS BEEN READ
+          {pendingUploads.some((c) => isProcessing(c.processing_state)) ? (
+            <>YOUR UPLOAD IS SAFE —<br />IT SHOWS HERE ONCE IT HAS BEEN READ</>
+          ) : (
+            <>YOUR UPLOAD IS SAVED —<br />FIND IT IN THE JOURNAL</>
+          )}
           {offMapNote}
         </div>
       ) : sightings.length === 0 ? (
