@@ -7,7 +7,97 @@ numbers only; no photograph, crop, feature or weight is included or shipped.
 The challenge data licence is unconfirmed and the data was used for this internal
 evaluation only.
 
-RESULTS_PLACEHOLDER
+## Results
+
+**Headline.** On the fair comparison (same 2,400 train dogs, same 600
+validation dogs for every choice, same 3,000 held-out dogs scored once), our
+method beats the reduced 2022 recipe on the tail at both operating points, and
+the intervals do not overlap. Our method is a DINOv2-S fine-tune (22M
+parameters, 224 px, single scale, no test-time augmentation); the paper recipe
+here is ResNeSt-50 at 224 px with flip averaging. Near-duplicate genuine pairs
+excluded, main view:
+
+| Held-out, random impostors, near-duplicates excluded | AUC | FNMR@1e-2 | FNMR@1e-3 |
+|---|---|---|---|
+| Ours: DINOv2-S fine-tune | 0.982 [0.980, 0.984] | 16.4% [15.1, 17.7] | **29.6% [26.6, 32.5]** |
+| Paper recipe, reduced: ResNeSt-50 + flip | **0.985 [0.983, 0.986]** | 20.4% [18.7, 22.0] | 37.4% [34.7, 40.2] |
+| Phase A baseline: frozen DINOv2-S, centre crop | 0.883 | 53.6% | 69.5% |
+
+The paper recipe has a slightly higher AUC (its intervals overlap ours) but a
+worse tail at both targets. Those two facts go together: the ResNeSt
+embedding separates typical pairs a little better and the hardest genuine
+pairs worse, and for verification the tail is what matters.
+
+**Whether this beats the 2022 entries.** Not answerable on this data, and the
+report does not claim it. The published 86.7–91.7% AUCs are on the official
+hard pairs, whose labels are not released, so no number here is comparable
+with them. What is established: on our held-out pairs, trained and selected
+identically, our method beats a reduced reproduction of the 3rd-place recipe
+(ResNeSt-50, single scale, no IBN or non-local blocks). The full recipe
+(ResNeSt-101, three scales, fused) was not run; the GPU ask below is what it
+would take, and the reduced run's validation curve was still improving at the
+end, so the full recipe could close some of the gap.
+
+**All genuine pairs (near-duplicates included), main view.**
+
+| Held-out, random impostors, all genuine pairs | AUC | FNMR@1e-2 | FNMR@1e-3 |
+|---|---|---|---|
+| Ours: DINOv2-S fine-tune | 0.984 [0.982, 0.985] | 15.0% [13.9, 16.2] | 27.2% [24.4, 29.8] |
+| Paper recipe, reduced: ResNeSt-50 + flip | 0.986 [0.984, 0.987] | 18.7% [17.0, 20.3] | 34.3% [31.8, 36.9] |
+
+Including the 1,097 near-duplicate genuine pairs lowers every FNMR by one to
+three points on the main view, the same direction and size as in Phase A. The ordering does
+not change.
+
+**Hard-impostor view (secondary).** Same genuine pairs; impostors are the five
+most similar other-dog images under the frozen Phase A DINOv2-S score.
+
+| Held-out, hard impostors, near-duplicates excluded | AUC | FNMR@1e-2 | FNMR@1e-3 |
+|---|---|---|---|
+| Ours: DINOv2-S fine-tune | 0.851 [0.840, 0.860] | 44.7% [42.9, 46.7] | 55.0% [51.9, 59.0] |
+| Paper recipe, reduced: ResNeSt-50 + flip | 0.846 [0.837, 0.854] | 53.1% [50.9, 55.1] | 63.9% [61.3, 66.0] |
+
+| Held-out, hard impostors, all genuine pairs | AUC | FNMR@1e-2 | FNMR@1e-3 |
+|---|---|---|---|
+| Ours: DINOv2-S fine-tune | 0.864 [0.854, 0.872] | 41.0% [39.3, 42.8] | 50.5% [47.6, 54.1] |
+| Paper recipe, reduced: ResNeSt-50 + flip | 0.859 [0.850, 0.867] | 48.7% [46.6, 50.6] | 58.6% [56.2, 60.6] |
+
+Against look-alike dogs both methods lose roughly half the genuine pairs at
+FMR 1e-3. Ours still leads at both targets with non-overlapping intervals,
+even though the impostors were chosen with a DINOv2-S score, which should
+favour the ResNeSt recipe if anything. This view is closer in spirit to the
+official challenge pairs than the main view, and it says the problem is far
+from solved at 224 px.
+
+**Frozen thresholds.** Thresholds were set on validation impostors and
+applied once. On held-out random impostors they transferred: ours gave FMR
+1.06% [0.79, 1.40] with FNMR 16.1% at the 1e-2 threshold, and FMR 0.13%
+[0.01, 0.22] with FNMR 27.7% [25.4, 40.6] at the 1e-3 threshold; the paper
+recipe gave 1.06% with 19.9%, and 0.08% with 38.8%. The same thresholds on
+hard impostors give FMR 38.6% and 13.2% (ours) and 31.6% and 6.8% (paper):
+a threshold calibrated on random dogs is meaningless against look-alikes, so
+any clinic threshold must be calibrated on a hard pool.
+
+**Stage 3 candidates and selection.** All candidates were frozen into hashed
+method files and scored on validation only; the frozen rule picked one per
+side before the single held-out run.
+
+| Candidate (validation, near-duplicates excluded) | AUC | FNMR@1e-2 | FNMR@1e-3 |
+|---|---|---|---|
+| DINOv2-S fine-tune (selected as ours) | 0.979 | 15.8% | **26.6%** |
+| DINOv2-S fine-tune + flip | 0.980 | 15.7% | 27.6% |
+| DINOv2-B fine-tune | 0.987 | 13.5% | 26.9% |
+| DINOv2-B fine-tune + flip | 0.987 | 13.3% | 27.3% |
+| DINOv2-L frozen, GeM, whitening + ArcFace head | 0.982 | 15.1% | 29.0% |
+| ResNeSt-50 paper recipe + flip (selected as paper) | 0.987 | 18.3% | **37.6%** |
+| ResNeSt-50 paper recipe | 0.986 | 19.4% | 37.8% |
+
+Decision to flag: the rule chose DINOv2-S over DINOv2-B by 0.3 points at
+FMR 1e-3 (about seven validation pairs), although B had a clearly better AUC
+and FNMR at 1e-2. The rule was frozen before Stage 3 and was applied as
+written. DINOv2-B is four times slower to train and its held-out numbers are
+unknown; if a second held-out run is ever authorised, B is the one to score,
+and the lock will record the reason.
 
 ## Protocol
 
@@ -97,7 +187,40 @@ gains at most one point. Register (reg4) variants are no better.
 SIFT adds half a point: on 224 px crops the RANSAC score is zero for most
 pairs. Fusion is dropped from the frozen method.
 
-STAGE2_PLACEHOLDER
+### Stage 2: fine-tunes and the reduced head-to-head (validation pairs only)
+
+| Trained on 2,400 train dogs | best epoch | AUC | FNMR@1e-2 | FNMR@1e-3 | train img/s (backbone unfrozen) |
+|---|---|---|---|---|---|
+| DINOv2-S fine-tune, ArcFace (s=32, m=0.3), 24 x 2 batches, 15 epochs | 14 / 15 | 0.979 | 15.7% | 26.6% | 17–43 |
+| DINOv2-B fine-tune, same recipe, gradient checkpointing, 15 epochs | 15 / 15 | 0.987 | 13.5% | 26.9% | 4–10 |
+| Paper recipe, reduced: ResNeSt-50 @224, 35 epochs | 32 / 35 | 0.986 | 19.4% | 37.8% | 34–36 |
+
+Fine-tuning is where the gain is: DINOv2-S goes from 40% (frozen, whitened) to
+26.6%, and from 65% for the Phase A-style raw CLS. DINOv2-B ends at a similar
+FNMR with a higher AUC. The reduced paper recipe reaches a comparable AUC
+(0.986) but a much worse tail: 37.8% at FMR 1e-3. ResNeSt's validation curve
+was still falling at epoch 32 of 35; more epochs or the full 101-depth,
+three-scale version could narrow the gap, and that is exactly what the GPU
+ask below would settle.
+
+Two training incidents are worth recording because they changed the recipe.
+First, with 12 identities x 4 photos per batch, an ArcFace classifier
+initialised at random did not converge on these features (the loss rose over
+400 iterations) while random batches converged; 24 x 2 batches converge, so
+the DINOv2 recipe uses those, and the backbone stays frozen for the first 300
+iterations so it cannot drift under a classifier that has not learned yet.
+Second, the paper's own settings (CosFace s=64, m=0.35, Adam 3.5e-4, 16 x 4)
+converge, just slowly, so the paper recipe was left as configured.
+
+Laptop notes. Throughput was measured again under load: sustained training
+ran at 17–43 img/s for DINOv2-S and 33–36 img/s for ResNeSt-50, against 47
+and 44 img/s in the cold probe; the limiting factor was 16 GB unified memory
+(the GPU holds 8–13 GB wired during training), not heat. DINOv2-B at batch 48
+swapped to 4 img/s and was resumed with activation checkpointing at 9.5 img/s.
+Every run checkpoints each epoch and resumes from `last.pt`; one resume was
+exercised after the harness stopped the chain at a time limit, one after the
+checkpointing change. No battery pause triggered.
+
 
 ## Head-to-head: the paper recipe
 
@@ -131,7 +254,35 @@ be added to the backbone for a faithful run.
 
 ## What this suggests for clinic photos
 
-CLINIC_PLACEHOLDER
+Everything above is on crops of median 224 px, which is the wrong regime for
+clinic photos, so the transferable lessons are about method, not numbers.
+
+- **The gains came from identity training, not from texture.** At 224 px the
+  ridge and bead pattern that makes a nose print a print is barely resolved:
+  SIFT with RANSAC scored zero on most pairs, and 336 px input added nothing
+  because there was nothing more to resolve. The fine-tune learned coarse
+  nostril shape, philtrum and pigment layout. A clinic photo at 10–20x the
+  pixel density carries the actual print, and none of the methods here is set
+  up to use it: DINOv2 at 224 would throw it away on resize. The next build
+  should feed the print at native scale (tiles or 518 px DINOv2 input) and
+  re-test keypoint matching, which should stop being a no-op.
+- **Hard impostors are the clinic case.** In a clinic every photo is taken
+  the same way, so condition cues that separate random dogs here vanish and
+  the hard-impostor view is the honest one. On it both methods lose half the
+  genuine pairs at FMR 1e-3, and a threshold set on random impostors passes
+  13–39% of look-alikes. Any clinic threshold has to be calibrated on
+  look-alike pairs, and the bench already supports that view.
+- **Expect the fine-tune lesson to transfer, the weights not to.** Fine-tuning
+  a self-supervised ViT on a few thousand identities beat both the frozen
+  features and the ReID recipe on the tail. That is the recipe to repeat on
+  clinic data. The weights trained here cannot be used (licence) and should
+  not be: they are tuned to low-resolution challenge crops.
+- **What a usable number looks like.** A verify step a vet can trust needs
+  FNMR in the low single digits at FMR 1e-3 on look-alike impostors, roughly
+  ten times better than the 30% (random) and 55% (hard) here. That gap will
+  not close on this data; it needs a few hundred clinic dogs with two or more
+  sessions each, which is the Phase A fixed-enrolment protocol with real
+  captures. Until then nothing from this research goes near the app.
 
 ## Licences
 
@@ -144,4 +295,27 @@ weights) was used.
 
 ## Validation and reproducibility
 
-VALIDATION_PLACEHOLDER
+- **Tests.** 21 Phase B synthetic tests (tiny untrained `resnet10t`, 60
+  generated dogs, no downloads) plus the 56 Phase A tests run in the
+  `noseprint` CI job on CPU-only torch; the Phase B set covers the protocol
+  split and digests, the feature cache, whitening and scoring, every head and
+  loss, the spec parser, fine-tune resume, freeze, the hard-impostor view and
+  the held-out guard end to end.
+- **Frozen artefacts (all in `~/.cache/noseprint`, none committed).** Protocol
+  `22f22207…`, with the Phase A held-out cohort digest and pair list verified.
+  Hard-impostor trials `e3526de3…`, built from Phase A DINOv2-S ONNX features
+  `4df36ef0…`. Method files: ours `bbd22029…` (method digest `2e9273a3…`,
+  checkpoint `a64fbf03…`), paper `98c0b15f…` (method digest `111ebcc5…`,
+  checkpoint `d53715ea…`). Each method file records the backbone, size,
+  preprocessing, TTA, pooling, checkpoint path and SHA-256, and licence.
+- **One held-out run.** The lock in `runs/heldout-lock.json` records a single
+  run at 2026-12-07 01:00:12 UTC (06:30 IST) with the two method digests
+  above; `heldout` refuses to run again without `--override-guard` and a
+  logged reason. The results file `results/heldout.json` carries the protocol
+  and hard-view digests, every operating point, interval and threshold.
+- **Data and weights.** Crops, features (`.npz`), checkpoints (`.pt`) and the
+  ONNX reference are gitignored and live only in the cache; the repository
+  holds code, tests and this aggregate report.
+- **Reproducing.** The commands are in the README's Phase B section; a
+  repeat from the same cache and checkpoints reproduces the validation tables
+  exactly and the held-out tables up to bootstrap sampling.
