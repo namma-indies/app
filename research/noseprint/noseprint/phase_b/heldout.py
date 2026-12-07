@@ -197,9 +197,10 @@ class FrozenMethod:
         models, parts = {}, []
         column = POOLINGS.index(self.pooling)
         for spec in self.specs:
-            if spec.checkpoint not in models:
-                models[spec.checkpoint] = load_backbone(spec, checkpoint_path=Path(checkpoint["path"]) if spec.checkpoint else None)
-            features = embed_batch(spec, images, models[spec.checkpoint], device).astype(np.float16).astype(np.float32)
+            key = (spec.backbone, spec.size, spec.checkpoint)   # only views of one model at one input size share it
+            if key not in models:
+                models[key] = load_backbone(spec, checkpoint_path=Path(checkpoint["path"]) if spec.checkpoint else None)
+            features = embed_batch(spec, images, models[key], device).astype(np.float16).astype(np.float32)
             parts.append(l2(features[:, column]))
         return self._finish(l2(np.mean(parts, axis=0)))
 

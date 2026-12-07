@@ -251,6 +251,24 @@ def test_logistic_fusion_recovers_informative_feature():
     assert scoring.quick_metrics(fused, y).auc > 0.8
 
 
+def test_embed_images_loads_one_model_per_backbone_and_size(tmp_path, monkeypatch):
+    specs = [f"{TINY}@64:full:rgb", f"{TINY}@64:full:rgb:flip", f"{TINY}@48:full:rgb"]
+    path = tmp_path / "method.json"
+    path.write_text(json.dumps({"schema": "phase_b_method_v1", "name": "two-sizes", "specs": specs, "pooling": "mean"}))
+    (tmp_path / "cache").mkdir()
+    loaded = []
+
+    def fake_load(spec, *, pretrained=True, checkpoint_path=None):
+        loaded.append((spec.backbone, spec.size, spec.checkpoint))
+        return timm.create_model(TINY, pretrained=False, num_classes=0)
+
+    monkeypatch.setattr(features, "load_backbone", fake_load)
+    method = heldout.FrozenMethod(path, features.FeatureCache(tmp_path / "cache"))
+    out = method.embed_images([np.zeros((80, 90, 3), np.uint8), np.full((70, 70, 3), 200, np.uint8)], device="cpu")
+    assert out.shape[0] == 2 and np.allclose(np.linalg.norm(out, axis=1), 1)
+    assert loaded == [(TINY, 64, ""), (TINY, 48, "")]   # the flip view shares the 64 px model
+
+
 def test_fusion_folds_keep_both_dogs_of_a_pair(frozen_protocol, tmp_path):
     proto, proto_path = frozen_protocol
     trials = proto.trials("validation")
