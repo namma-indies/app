@@ -1,0 +1,6 @@
+# Phase B training/extraction. CPU wheels are enough for the synthetic tests;
+# install the CUDA or default (MPS) wheels for real runs. Never in the app env.
+-r requirements-dinov2.txt
+torch==2.15.0
+torchvision==0.29.2
+timm==1.0.31
