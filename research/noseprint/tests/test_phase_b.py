@@ -347,12 +347,15 @@ def test_finetune_freeze_and_single_heldout_run(frozen_protocol, tmp_path, monke
     payload = json.loads(out.read_text())
     entry = payload["methods"]["tiny"]
     gallery = payload["gallery"]["images"]
-    assert gallery == len(proto.keys_for("validation")) and payload["captures"]["left"]["bbox_xywh"] == [0, 0, width, height]
+    # The two originals are validation crops here, so they must have been dropped from their own gallery.
+    assert gallery == len(proto.keys_for("validation")) - 2 and payload["gallery"]["excluded_as_supplied_photographs"] == 2
+    assert payload["captures"]["left"]["bbox_xywh"] == [0, 0, width, height]
     assert set(entry["thresholds"]) == {"0.001", "0.01"} and set(entry["pair"]["passes"]) == {"0.001", "0.01"}
     assert all(isinstance(flag, bool) for flag in entry["pair"]["passes"].values())
     for side in ("left_as_probe", "right_as_probe"):
         rank = entry["rank"][side]
         assert 1 <= rank["rank"] <= gallery + 1 and rank["rank"] == rank["distractor_images_above"] + 1
+        assert rank["best_distractor_score"] < 1 - 1e-4   # no self-match left in the gallery
         assert rank["distractor_dogs_above"] <= rank["distractor_images_above"]
     assert abs(entry["pair"]["score"] - entry["rank"]["left_as_probe"]["true_partner_score"]) < 1e-6
     assert entry["input"]["crop_height_width"] == [[height, width], [height, width]]

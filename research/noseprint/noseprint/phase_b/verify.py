@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from ..capture import QualityConfig, check_capture, read_image
+from ..dataset import pixel_digest
 from ..metrics import TARGET_FMRS, rates_at_threshold, threshold_at_fmr
 from .features import FeatureCache
 from .heldout import FrozenMethod, _outside, file_sha256
@@ -48,7 +49,8 @@ def _crop(path: Path, box, nose_confirmed, occlusion):
     x, y, width, height = box
     report = result.report()
     report["image_height_width"] = list(image.shape[:2])
-    return image[y:y + height, x:x + width].copy(), report
+    crop = image[y:y + height, x:x + width].copy()
+    return crop, report, {pixel_digest(image), pixel_digest(crop)}
 
 
 def _thresholds(method, proto):
@@ -82,16 +84,26 @@ def verify(args, log):
     cache = FeatureCache(_outside(args.cache))
     if not args.nose_confirmed:
         log("warning: boxes not confirmed by a reviewer; gates will record nose_not_confirmed")
-    crop_a, gates_a = _crop(args.left, args.box_a, args.nose_confirmed, args.occlusion_a)
-    crop_b, gates_b = _crop(args.right, args.box_b, args.nose_confirmed, args.occlusion_b)
-    gallery_keys = sorted({key for cohort in args.gallery for key in proto.keys_for(cohort)})
+    crop_a, gates_a, digests_a = _crop(args.left, args.box_a, args.nose_confirmed, args.occlusion_a)
+    crop_b, gates_b, digests_b = _crop(args.right, args.box_b, args.nose_confirmed, args.occlusion_b)
+    # The supplied originals must not be their own distractors: drop any gallery crop that is
+    # the same file, or pixel-identical to an original or to its reviewed crop.
+    supplied_paths = {args.left.resolve(), args.right.resolve()}
+    supplied_digests = digests_a | digests_b
+    candidates = sorted({key for cohort in args.gallery for key in proto.keys_for(cohort)})
+    gallery_keys = [key for key in candidates if Path(proto.crops[key]["path"]).resolve() not in supplied_paths
+                    and proto.crops[key]["digest"] not in supplied_digests]
+    excluded = len(candidates) - len(gallery_keys)
+    if excluded:
+        log(f"excluded {excluded} gallery crops that are the supplied photographs")
     gallery_dogs = [proto.crops[key]["dog"] for key in gallery_keys]
     report = {"schema": "phase_b_verify_v1", "at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
               "protocol_sha256": file_sha256(args.protocol),
               "interpretation": "one reviewer-supplied pair; validation-calibrated decisions and 1:N ranks; no held-out scoring",
               "captures": {"left": gates_a, "right": gates_b},
               "gallery": {"cohorts": sorted(args.gallery), "images": len(gallery_keys), "dogs": len(set(gallery_dogs)),
-                          "note": "cohorts the methods never trained on; the two originals are not in it"},
+                          "excluded_as_supplied_photographs": excluded,
+                          "note": "cohorts the methods never trained on; crops matching the supplied originals by path or pixels are excluded"},
               "methods": {}}
     for path in args.method:
         method = FrozenMethod(path, cache)
