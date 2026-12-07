@@ -182,12 +182,33 @@ class FrozenMethod:
                 raise ValueError(f"{self.payload['name']}: {len(missing)} crops have no cached features for {spec.cache_id}")
 
     def embeddings(self, keys):
-        matrix = assemble(self.cache, self.specs, keys, self.pooling)
+        return dict(zip(keys, self._finish(assemble(self.cache, self.specs, keys, self.pooling))))
+
+    def embed_images(self, images, device=None):
+        """Embeddings for BGR crops that are not in the cache, through the frozen pipeline.
+
+        Features are rounded to float16 first so a new image is treated exactly
+        like a cached one; the backbone (or hash-pinned checkpoint) is loaded once
+        per checkpoint and shared across TTA members.
+        """
+        from .features import POOLINGS, embed_batch, load_backbone, pick_device
+        device = pick_device(device)
+        checkpoint = self.payload.get("checkpoint")
+        models, parts = {}, []
+        column = POOLINGS.index(self.pooling)
+        for spec in self.specs:
+            if spec.checkpoint not in models:
+                models[spec.checkpoint] = load_backbone(spec, checkpoint_path=Path(checkpoint["path"]) if spec.checkpoint else None)
+            features = embed_batch(spec, images, models[spec.checkpoint], device).astype(np.float16).astype(np.float32)
+            parts.append(l2(features[:, column]))
+        return self._finish(l2(np.mean(parts, axis=0)))
+
+    def _finish(self, matrix):
         if self.whitening is not None:
             matrix = l2(self.whitening.apply(matrix))
         if self.head is not None:
             matrix = apply_head(self.head, matrix)
-        return dict(zip(keys, matrix))
+        return matrix
 
     def scores(self, trials, sift_scores=None):
         keys = sorted({key for trial in trials for key in (trial.left, trial.right)})

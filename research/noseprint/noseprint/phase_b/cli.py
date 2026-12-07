@@ -50,10 +50,11 @@ def main(argv=None):
     extract_cmd.add_argument("--batch-size", type=int, default=32)
     extract_cmd.add_argument("--cohort", choices=("all", "train", "validation", "heldout"), nargs="+", default=["all"])
 
-    from . import sweep as sweep_module, train as train_module, heldout as heldout_module
+    from . import sweep as sweep_module, train as train_module, heldout as heldout_module, verify as verify_module
     sweep_module.add_parser(commands)
     train_module.add_parser(commands)
     heldout_module.add_parser(commands)
+    verify_module.add_parser(commands)
 
     args = parser.parse_args(argv)
     try:
@@ -83,6 +84,8 @@ def main(argv=None):
             return train_module.run(args, log)
         if args.command in heldout_module.COMMANDS:
             return heldout_module.run(args, log)
+        if args.command in verify_module.COMMANDS:
+            return verify_module.run(args, log)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
     return 0

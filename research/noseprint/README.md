@@ -402,6 +402,23 @@ private labels; this split uses random impostors, so only the head-to-head on
 the same held-out pairs is a fair comparison. The Phase B report is
 [PHASE_B_REPORT.md](PHASE_B_REPORT.md).
 
+**Checking a reviewer-supplied pair (`verify`).** `verify` scores two
+originals with reviewed nose boxes (Phase A's `--box-a/--box-b`, `--nose-confirmed`,
+occlusion flags) under one or more frozen method files: it calibrates the
+FMR 1e-2 and 1e-3 thresholds on validation pairs, reports whether the pair
+passes them, and ranks each photo's true partner against every photo of the
+`--gallery` cohorts (validation and held-out, never train) as a 1:N check. It
+records the Phase A capture gates, crop sizes and the downscale to the model
+input. It never reads or writes the held-out lock and does not change any
+frozen method; it is a smoke check, not an evaluation.
+
+```sh
+python -m noseprint.phase_b verify left.jpg right.jpg --box-a X Y W H --box-b X Y W H \
+  --nose-confirmed --occlusion-a clear --occlusion-b clear \
+  --protocol $P/runs/protocol.json --cache $P/features \
+  --method $P/runs/method-ours.json $P/runs/method-paper.json --out $P/results/verify.json
+```
+
 ## Tests
 
 ```sh

@@ -317,3 +317,25 @@ def test_finetune_freeze_and_single_heldout_run(frozen_protocol, tmp_path, monke
     assert main(base + ["--out", str(tmp_path / "heldout-3.json"), "--override-guard", "--reason", "synthetic test of the guard"]) == 0
     lock = json.loads((work / heldout.LOCK_NAME).read_text())
     assert len(lock["runs"]) == 2 and lock["runs"][1]["override_reason"] == "synthetic test of the guard"
+    # verify: a reviewer-supplied pair scored with the frozen method, 1:N against validation photos; no lock change.
+    genuine = next(trial for trial in proto.trials("validation") if trial.same)
+    left, right = (Path(proto.crops[key]["path"]) for key in (genuine.left, genuine.right))
+    height, width = cv2.imread(str(left)).shape[:2]
+    out = tmp_path / "verify.json"
+    assert main(["verify", str(left), str(right), "--box-a", "0", "0", str(width), str(height), "--box-b", "0", "0", str(width),
+                 str(height), "--nose-confirmed", "--occlusion-a", "clear", "--occlusion-b", "clear", "--protocol", str(proto_path),
+                 "--cache", str(cache_dir), "--method", str(method), "--gallery", "validation", "--device", "cpu",
+                 "--out", str(out)]) == 0
+    payload = json.loads(out.read_text())
+    entry = payload["methods"]["tiny"]
+    gallery = payload["gallery"]["images"]
+    assert gallery == len(proto.keys_for("validation")) and payload["captures"]["left"]["bbox_xywh"] == [0, 0, width, height]
+    assert set(entry["thresholds"]) == {"0.001", "0.01"} and set(entry["pair"]["passes"]) == {"0.001", "0.01"}
+    assert all(isinstance(flag, bool) for flag in entry["pair"]["passes"].values())
+    for side in ("left_as_probe", "right_as_probe"):
+        rank = entry["rank"][side]
+        assert 1 <= rank["rank"] <= gallery + 1 and rank["rank"] == rank["distractor_images_above"] + 1
+        assert rank["distractor_dogs_above"] <= rank["distractor_images_above"]
+    assert abs(entry["pair"]["score"] - entry["rank"]["left_as_probe"]["true_partner_score"]) < 1e-6
+    assert entry["input"]["crop_height_width"] == [[height, width], [height, width]]
+    assert json.loads((work / heldout.LOCK_NAME).read_text()) == lock

@@ -304,6 +304,39 @@ clinic photos, so the transferable lessons are about method, not numbers.
   sessions each, which is the Phase A fixed-enrolment protocol with real
   captures. Until then nothing from this research goes near the app.
 
+### Reference pair smoke check (one dog, two phone close-ups)
+
+Aswin's two reference photos (same dog, same session, 5712 x 4284 px, the
+Phase A reviewed nose boxes, both passing the Phase A capture gates) were
+scored with the frozen methods by the `verify` command: no retraining, no
+reselection, no held-out scoring, lock untouched. The reviewed crops are
+1340 x 1140 and 1250 x 1180 px, about 5.6–6x the 224 px model input, and were
+downscaled with area interpolation like every training crop larger than 224.
+
+| Method | pair score | FMR 1e-2 threshold | FMR 1e-3 threshold | best of 11,515 distractors | rank of true partner |
+|---|---|---|---|---|---|
+| Ours: DINOv2-S fine-tune | 0.834 | 0.279, pass | 0.376, pass | 0.438 | 1 / 1 |
+| DINOv2-B fine-tune | 0.860 | 0.262, pass | 0.382, pass | 0.504 | 1 / 1 |
+| Paper recipe, reduced: ResNeSt-50 + flip | 0.832 | 0.361, pass | 0.476, pass | 0.464 | 1 / 1 |
+| Frozen DINOv2-S, CLS, full-crop resize | 0.925 | 0.834, pass | 0.882, pass | 0.875 | 1 / 1 |
+
+Thresholds are the validation-calibrated ones (validation FMR 0.99% and
+0.10%). The 1:N gallery is every photo of the 600 validation and 3,000
+held-out dogs (11,515 photos, none trained on); each photo, used as the probe,
+ranks its partner first in both directions. For the fine-tunes no validation
+impostor pair scores as high as this pair, and the margin over the best
+distractor is roughly twice the FMR 1e-3 threshold; for the frozen baseline
+the margin is 0.05 on a threshold of 0.88, a far thinner pass (Phase A's own
+ONNX centre-crop score for the pair was 0.944, uncalibrated).
+
+Caveats, which outweigh the pass: one dog and one same-session pair, which
+is the easiest possible genuine pair (same lighting, same distance, minutes
+apart); phone close-ups are a different domain from the detector crops the
+thresholds were calibrated on, so the thresholds are not known to hold for
+clinic photos and the distractors are easier than clinic look-alikes would
+be; and 5.6x downscaling discards the print texture, so this is a check that
+the pipeline runs on real captures, not evidence of clinic accuracy.
+
 ## Licences
 
 Every model and package is listed in [LICENSES.md](LICENSES.md). Backbones used

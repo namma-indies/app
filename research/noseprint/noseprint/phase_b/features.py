@@ -238,10 +238,9 @@ def extract(spec: FeatureSpec, crops: dict, keys, cache: FeatureCache, *, model=
     return list(missing), features.astype(np.float32)
 
 
-def _embed(spec, crops, keys, model, device, batch_size, progress):
+def embed_batch(spec, images, model, device):
+    """Backbone features [N, 3, D] for a list of BGR uint8 crops, on `device`."""
     import torch
-    from ..capture import read_image
-    from ..dataset import pixel_digest
     family = BACKBONES[spec.backbone]["family"]
     if hasattr(model, "embed"):
         model.module.to(device).eval()
@@ -250,22 +249,28 @@ def _embed(spec, crops, keys, model, device, batch_size, progress):
         model.to(device).eval()
         num_prefix = getattr(model, "num_prefix_tokens", 1)
         embed = lambda tensor: pool_tokens(model.forward_features(tensor), num_prefix, family)
-    output, done = [], 0
+    tensor = torch.from_numpy(np.stack([preprocess(image, spec) for image in images])).to(device)
     with torch.inference_mode():
-        for start in range(0, len(keys), batch_size):
-            batch_keys = keys[start:start + batch_size]
-            pixels = []
-            for key in batch_keys:
-                image = read_image(Path(crops[key]["path"]))
-                if image is None or pixel_digest(image) != crops[key]["digest"]:
-                    raise ValueError(f"crop {key} changed since the protocol was frozen")
-                pixels.append(preprocess(image, spec))
-            tensor = torch.from_numpy(np.stack(pixels)).to(device)
-            output.append(embed(tensor).float().cpu().numpy())
-            done += len(batch_keys)
-            if done % (batch_size * 50) == 0 or done == len(keys):
-                progress(f"{spec.backbone} {spec.cache_id}: {done}/{len(keys)}")
-    features = np.concatenate(output)
+        features = embed(tensor).float().cpu().numpy()
     if not np.isfinite(features).all():
         raise ValueError("non-finite features")
     return features
+
+
+def _embed(spec, crops, keys, model, device, batch_size, progress):
+    from ..capture import read_image
+    from ..dataset import pixel_digest
+    output, done = [], 0
+    for start in range(0, len(keys), batch_size):
+        batch_keys = keys[start:start + batch_size]
+        images = []
+        for key in batch_keys:
+            image = read_image(Path(crops[key]["path"]))
+            if image is None or pixel_digest(image) != crops[key]["digest"]:
+                raise ValueError(f"crop {key} changed since the protocol was frozen")
+            images.append(image)
+        output.append(embed_batch(spec, images, model, device))
+        done += len(batch_keys)
+        if done % (batch_size * 50) == 0 or done == len(keys):
+            progress(f"{spec.backbone} {spec.cache_id}: {done}/{len(keys)}")
+    return np.concatenate(output)
