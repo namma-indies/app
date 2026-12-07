@@ -178,6 +178,27 @@ def test_margin_heads_and_losses():
     assert heads.batch_hard_triplet(x, torch.zeros(12, dtype=torch.long)) == 0
 
 
+def test_pairwise_circle_loss_reduces_per_anchor():
+    torch.manual_seed(1)
+    x = torch.randn(9, 8)
+    y = torch.tensor([0, 0, 0, 1, 1, 2, 2, 3, 4])  # dog 3 and dog 4 have no positive
+    margin, gamma = 0.35, 64.0
+    sim = torch.nn.functional.normalize(x) @ torch.nn.functional.normalize(x).T
+    expected = []
+    for i in range(7):
+        pos = [sim[i, j] for j in range(9) if j != i and y[j] == y[i]]
+        neg = [sim[i, j] for j in range(9) if y[j] != y[i]]
+        lp = torch.stack([-gamma * (1 + margin - s).clamp(min=0) * (s - (1 - margin)) for s in pos])
+        ln = torch.stack([gamma * (s + margin).clamp(min=0) * (s - margin) for s in neg])
+        expected.append(torch.nn.functional.softplus(torch.logsumexp(lp, 0) + torch.logsumexp(ln, 0)))
+    loss = heads.pairwise_circle_loss(x, y, margin, gamma)
+    assert torch.allclose(loss, torch.stack(expected).mean(), atol=1e-5)
+    x.requires_grad_(True)
+    heads.pairwise_circle_loss(x, y, margin, gamma).backward()
+    assert torch.isfinite(x.grad).all()
+    assert heads.pairwise_circle_loss(x, torch.zeros(9, dtype=torch.long)) == 0
+
+
 def test_identity_sampler_and_schedule():
     labels = [index // 3 for index in range(30)]
     batches = train.identity_batches(labels, ids_per_batch=4, per_id=2, rng=np.random.default_rng(0))
@@ -196,6 +217,7 @@ def test_paper_recipe_records_deviations():
         backbone, recipe, size, color, seed, no_pretrained = TINY, "paper", 64, "rgb", 1, True
     config = train.TrainConfig.from_args(Args())
     assert config.kind == "cosface" and config.triplet == 1.0 and config.circle_pair == 1.0 and config.pooling == "gem"
+    assert config.circle_margin == 0.35 and config.circle_gamma == 64.0
     assert any("IBN" in item for item in config.deviations)
     train.build_augmentation(config)(torch.zeros(3, 64, 64, dtype=torch.uint8))
 

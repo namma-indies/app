@@ -14,8 +14,9 @@ validation dogs for every choice, same 3,000 held-out dogs scored once), our
 method beats the reduced 2022 recipe on the tail at both operating points, and
 the intervals do not overlap. Our method is a DINOv2-S fine-tune (22M
 parameters, 224 px, single scale, no test-time augmentation); the paper recipe
-here is ResNeSt-50 at 224 px with flip averaging. Near-duplicate genuine pairs
-excluded, main view:
+here is ResNeSt-50 at 224 px with flip averaging, trained with a circle term
+that differs from the paper's (see the head-to-head section). Near-duplicate
+genuine pairs excluded, main view:
 
 | Held-out, random impostors, near-duplicates excluded | AUC | FNMR@1e-2 | FNMR@1e-3 |
 |---|---|---|---|
@@ -33,7 +34,8 @@ report does not claim it. The published 86.7–91.7% AUCs are on the official
 hard pairs, whose labels are not released, so no number here is comparable
 with them. What is established: on our held-out pairs, trained and selected
 identically, our method beats a reduced reproduction of the 3rd-place recipe
-(ResNeSt-50, single scale, no IBN or non-local blocks). The full recipe
+(ResNeSt-50, single scale, no IBN or non-local blocks, a globally pooled
+circle loss at margin 0.25 instead of the per-anchor loss at 0.35). The full recipe
 (ResNeSt-101, three scales, fused) was not run; the GPU ask below is what it
 would take, and the reduced run's validation curve was still improving at the
 end, so the full recipe could close some of the gap.
@@ -237,10 +239,23 @@ copied and no released weights were used; `train.py` re-implements the recipe
 from the published configs.
 
 **Reduced run here (this Mac, MPS).** ResNeSt-50 at 224 only, 35 epochs, same
-losses, optimiser, sampler and augmentation. Deviations, all recorded in the
+optimiser, sampler and augmentation, and the same losses with one exception
+found in review (below). Deviations, all recorded in the
 run config: depth 50 instead of 101; no IBN or non-local blocks (not in timm);
 single scale; no mixed precision; warm-up and freeze iteration counts scaled
 to the 2.5x smaller train set.
+
+**Circle-loss discrepancy, found in review after the held-out run.** The
+ResNeSt run scored above used a pair-wise circle loss that pooled every
+positive and negative pair of the batch into one log-sum-exp, with margin
+0.25, where the reference reduces per anchor and the paper config uses margin
+0.35 (gamma 64 in both). The code now matches the reference, with a test
+against a per-anchor reimplementation, and the paper recipe records the
+margin and gamma in its config. The comparator was not re-trained: that is
+about 3 h on this Mac plus a second held-out run, which the guard refuses
+without an explicit go and a logged reason. Until then the head-to-head is
+against a reduced recipe whose circle term differs from the paper's, on top
+of the depth, scale and block reductions above.
 
 **GPU ask for the full recipe (not run; needs an explicit go from Aswin).**
 ResNeSt-101 at 224, 256 and 288 on this Mac would take about 11.5 h

@@ -36,7 +36,8 @@ RECIPES = {
              "weight_decay": 0.05, "warmup_iters": 50, "freeze_iters": 300, "delay_epochs": 0, "epochs": 15,
              "ids_per_batch": 24, "per_id": 2, "aug": "light"},
     "paper": {"pooling": "gem", "bnneck": True, "kind": "cosface", "scale": 64.0, "margin": 0.35, "sub_centers": 1,
-              "ce": 1.0, "triplet": 1.0, "circle_pair": 1.0, "optimiser": "adam", "lr": 3.5e-4, "head_lr": 3.5e-4,
+              "ce": 1.0, "triplet": 1.0, "circle_pair": 1.0, "circle_margin": 0.35, "circle_gamma": 64.0,
+              "optimiser": "adam", "lr": 3.5e-4, "head_lr": 3.5e-4,
               "weight_decay": 5e-4, "warmup_iters": 160, "freeze_iters": 400, "delay_epochs": 5, "epochs": 35,
               "ids_per_batch": 16, "per_id": 4, "aug": "paper"},
 }
@@ -57,6 +58,8 @@ class TrainConfig:
     ce: float = 1.0
     triplet: float = 0.0
     circle_pair: float = 0.0
+    circle_margin: float = 0.35
+    circle_gamma: float = 64.0
     optimiser: str = "adamw"
     lr: float = 2e-5
     head_lr: float = 1e-3
@@ -407,7 +410,7 @@ def finetune(args, log):
             if config.triplet:
                 loss = loss + config.triplet * batch_hard_triplet(emb, y)
             if config.circle_pair:
-                loss = loss + config.circle_pair * pairwise_circle_loss(emb, y)
+                loss = loss + config.circle_pair * pairwise_circle_loss(emb, y, config.circle_margin, config.circle_gamma)
             optimiser.zero_grad(set_to_none=True)
             loss.backward()
             optimiser.step()

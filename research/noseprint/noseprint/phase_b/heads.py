@@ -98,22 +98,29 @@ def batch_hard_triplet(features, targets, margin=0.0, normalise=False):
     return F.softplus(positive - negative).mean()
 
 
-def pairwise_circle_loss(features, targets, margin=0.25, gamma=64.0):
-    """Pair-wise circle loss (fast-reid CircleLoss) on normalised features."""
+def pairwise_circle_loss(features, targets, margin=0.35, gamma=64.0):
+    """Pair-wise circle loss on normalised features, reduced per anchor.
+
+    Matches fast-reid's CircleLoss as configured by the Pet-ReID-IMAG recipe
+    (margin 0.35, gamma 64): for every anchor the positive and negative logits
+    are log-sum-exp'd over that anchor's own row and the soft-plus is averaged
+    over anchors. Anchors with no positive or no negative in the batch are
+    skipped rather than contributing a near-zero term.
+    """
     features = F.normalize(features)
     sim = features @ features.T
     same = targets[:, None] == targets[None, :]
     eye = torch.eye(len(targets), dtype=torch.bool, device=targets.device)
     positive_mask, negative_mask = same & ~eye, ~same
-    sp = sim[positive_mask]
-    sn = sim[negative_mask]
-    if not len(sp) or not len(sn):
+    valid = positive_mask.any(dim=1) & negative_mask.any(dim=1)
+    if not valid.any():
         return features.sum() * 0
-    alpha_p = (1 + margin - sp).clamp(min=0).detach()
-    alpha_n = (sn + margin).clamp(min=0).detach()
-    logit_p = -gamma * alpha_p * (sp - (1 - margin))
-    logit_n = gamma * alpha_n * (sn - margin)
-    return F.softplus(torch.logsumexp(logit_p, 0) + torch.logsumexp(logit_n, 0))
+    sim, positive_mask, negative_mask = sim[valid], positive_mask[valid], negative_mask[valid]
+    alpha_p = (1 + margin - sim).clamp(min=0).detach()
+    alpha_n = (sim + margin).clamp(min=0).detach()
+    logit_p = (-gamma * alpha_p * (sim - (1 - margin))).masked_fill(~positive_mask, float("-inf"))
+    logit_n = (gamma * alpha_n * (sim - margin)).masked_fill(~negative_mask, float("-inf"))
+    return F.softplus(torch.logsumexp(logit_p, dim=1) + torch.logsumexp(logit_n, dim=1)).mean()
 
 
 class ProjectionHead(nn.Module):
