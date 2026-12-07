@@ -67,8 +67,9 @@ class CosineClassifier(nn.Module):
             logits = torch.where(one_hot, cos - self.margin, cos) * self.scale
         else:
             # Circle loss in its classification form (Sun et al. 2020), as in fast-reid's CircleSoftmax.
-            alpha_p = (1 + self.margin - cos).clamp(min=0)
-            alpha_n = (cos + self.margin).clamp(min=0)
+            # The adaptive weights are constants for the gradient, as in the reference.
+            alpha_p = (1 + self.margin - cos.detach()).clamp(min=0)
+            alpha_n = (cos.detach() + self.margin).clamp(min=0)
             delta_p, delta_n = 1 - self.margin, self.margin
             positive = alpha_p * (cos - delta_p) * self.scale
             negative = alpha_n * (cos - delta_n) * self.scale

@@ -180,14 +180,19 @@ gains at most one point. Register (reg4) variants are no better.
 | DINOv2-L mean | sub-center ArcFace (3), 256-d, best epoch 9 | 0.979 | 16.3% | 29.9% |
 | DINOv2-L GeM | sub-center ArcFace (3), 256-d, best epoch 5 | 0.982 | 15.1% | 29.0% |
 
-| SIFT fusion (DINOv2-B mean + head) | AUC | FNMR@1e-2 | FNMR@1e-3 |
-|---|---|---|---|
-| DINOv2-B mean + head, cosine only | 0.969 | 21.2% | 32.0% |
-| SIFT/RANSAC only | 0.617 | 76.7% | 76.7% |
-| logistic fusion, dog-disjoint two-fold | 0.970 | 20.8% | 31.5% |
+| SIFT fusion (DINOv2-B mean + head) | pairs | AUC | FNMR@1e-2 | FNMR@1e-3 |
+|---|---|---|---|---|
+| DINOv2-B mean + head, cosine only | all 2,416 / 13,175 | 0.969 | 21.2% | 32.0% |
+| SIFT/RANSAC only | all | 0.617 | 76.7% | 76.7% |
+| cosine only, within-fold pairs | 2,416 / 6,639 | 0.969 | 21.4% | 33.4% |
+| logistic fusion, dog-disjoint two-fold, within-fold pairs | 2,416 / 6,639 | 0.969 | 20.9% | 32.6% |
 
-SIFT adds half a point: on 224 px crops the RANSAC score is zero for most
-pairs. Fusion is dropped from the frozen method.
+The two folds are dog-disjoint halves of the validation dogs; a pair counts
+for a fold only when both of its dogs are in it, so the 6,536 impostor pairs
+that straddle the halves are left out of fitting and evaluation (an earlier
+version assigned pairs by their first dog only; review caught it and the
+table was re-run). SIFT adds under a point: on 224 px crops the RANSAC score
+is zero for most pairs. Fusion is dropped from the frozen method.
 
 ### Stage 2: fine-tunes and the reduced head-to-head (validation pairs only)
 

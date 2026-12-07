@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -141,6 +142,16 @@ def test_extract_caches_and_detects_changed_pixels(frozen_protocol, tmp_path):
     keys = proto.keys_for("validation")
     cached_keys, matrix = features.extract(spec, proto.crops, keys, cache, model=model, batch_size=4)
     assert cached_keys == keys and matrix.shape[0] == len(keys) and cache.has(spec)
+    # A later extraction for more crops extends the same file instead of skipping it.
+    all_keys = proto.keys
+    assert cache.missing(spec, all_keys) and not cache.covers(spec, all_keys) and cache.covers(spec, keys)
+    again_keys, again = features.extract(spec, proto.crops, all_keys, cache, model=model, batch_size=4)
+    assert set(again_keys) == set(all_keys) and cache.covers(spec, all_keys)
+    assert np.array_equal(again[: len(keys)], matrix.astype(np.float16).astype(np.float32))
+    with pytest.raises(ValueError, match="already cached"):
+        cache.extend(spec, keys[:1], matrix[:1], {})
+    with pytest.raises(ValueError, match="not in the feature cache"):
+        scoring.assemble(cache, [spec], ["no-such-crop"], "mean")
     crops = dict(proto.crops)
     crops[keys[0]] = {**crops[keys[0]], "digest": "0" * 64}
     (tmp_path / "cache2").mkdir()
@@ -174,6 +185,14 @@ def test_margin_heads_and_losses():
         target = logits[torch.arange(12), y]
         assert (target <= plain[torch.arange(12), y] + 1e-5).all()
     assert heads.batch_hard_triplet(x, y) > 0 and torch.isfinite(heads.pairwise_circle_loss(x, y))
+    # Circle classifier: the adaptive weights are constants, so a non-target cosine in
+    # (-margin, 0) still gets a positive slope and is pushed down, not toward zero.
+    circle = heads.CosineClassifier(16, 6, kind="circle", scale=10.0, margin=0.3, sub_centers=1)
+    cos = torch.full((12, 6), -0.1, requires_grad=True)
+    circle.cosine = lambda _x: cos
+    non_target = ~torch.nn.functional.one_hot(y, 6).bool()
+    circle(x, y)[non_target].sum().backward()
+    assert (cos.grad[non_target] > 0).all()
     assert heads.GeM()(torch.rand(2, 4, 3, 3)).shape == (2, 4)
     assert heads.batch_hard_triplet(x, torch.zeros(12, dtype=torch.long)) == 0
 
@@ -230,6 +249,26 @@ def test_logistic_fusion_recovers_informative_feature():
     assert abs(model["weights"][0]) > 5 * abs(model["weights"][1])
     fused = sweep.apply_logistic(model, x)
     assert scoring.quick_metrics(fused, y).auc > 0.8
+
+
+def test_fusion_folds_keep_both_dogs_of_a_pair(frozen_protocol, tmp_path):
+    proto, proto_path = frozen_protocol
+    trials = proto.trials("validation")
+    rng = np.random.default_rng(3)
+    scores = {f"{t.left}|{t.right}": float((1.0 if t.same else 0.0) + rng.normal(scale=0.4)) for t in trials}
+    sift = {pair: float(rng.random()) for pair in scores}
+    (tmp_path / "scores.json").write_text(json.dumps({"scores": {"validation": scores}}))
+    (tmp_path / "sift.json").write_text(json.dumps({"scores": {"validation": sift}}))
+    args = SimpleNamespace(protocol=proto_path, scores=tmp_path / "scores.json", sift=tmp_path / "sift.json",
+                           out=tmp_path / "fusion.json")
+    assert sweep.fusion(args, lambda _m: None) == 0
+    payload = json.loads((tmp_path / "fusion.json").read_text())
+    rows = payload["rows"]
+    omitted = payload["cross_fold_pairs_omitted"]
+    assert omitted > 0
+    assert rows["fused_two_fold"]["all_genuine"]["genuine"] == rows["cosine_only"]["all_genuine"]["genuine"]
+    assert rows["fused_two_fold"]["all_genuine"]["impostor"] == rows["cosine_only"]["all_genuine"]["impostor"] - omitted
+    assert rows["cosine_only_within_folds"]["all_genuine"]["impostor"] == rows["fused_two_fold"]["all_genuine"]["impostor"]
 
 
 def test_finetune_freeze_and_single_heldout_run(frozen_protocol, tmp_path, monkeypatch):

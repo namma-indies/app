@@ -63,6 +63,9 @@ def assemble(cache, specs, keys, pooling, *, concat=False):
     for spec in specs:
         cached_keys, features = cache.load(spec)
         index = {key: i for i, key in enumerate(cached_keys)}
+        absent = [key for key in keys if key not in index]
+        if absent:
+            raise ValueError(f"{len(absent)} requested crops are not in the feature cache for {spec.cache_id}; extract them first")
         rows = [index[key] for key in keys]
         parts.append(l2(features[rows, column]))
     if concat:

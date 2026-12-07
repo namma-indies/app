@@ -154,6 +154,21 @@ class FeatureCache:
     def has(self, spec):
         return self.path(spec).is_file()
 
+    def keys(self, spec: FeatureSpec):
+        """Crop keys present in the cache file for `spec` (empty when absent)."""
+        if not self.has(spec):
+            return []
+        with np.load(self.path(spec), allow_pickle=False) as arrays:
+            return [str(key) for key in arrays["keys"]]
+
+    def missing(self, spec: FeatureSpec, keys):
+        """Requested keys with no cached row, in request order."""
+        cached = set(self.keys(spec))
+        return [key for key in keys if key not in cached]
+
+    def covers(self, spec: FeatureSpec, keys):
+        return self.has(spec) and not self.missing(spec, keys)
+
     def load(self, spec: FeatureSpec):
         with np.load(self.path(spec), allow_pickle=False) as arrays:
             keys = [str(key) for key in arrays["keys"]]
@@ -171,21 +186,62 @@ class FeatureCache:
             np.savez_compressed(output, keys=np.array(keys), features=features.astype(np.float16))
         tmp.chmod(0o600)
         tmp.rename(path)
-        write_meta = path.with_suffix(".json")
+        self._write_meta(spec, meta)
+
+    def extend(self, spec: FeatureSpec, keys, features, meta):
+        """Append rows for keys not yet cached; existing rows are kept byte for byte."""
+        if not self.has(spec):
+            raise ValueError("nothing to extend; use save")
+        cached_keys, cached = self.load(spec)
+        new = [i for i, key in enumerate(keys) if key not in set(cached_keys)]
+        if len(new) != len(keys):
+            raise ValueError("extend was given keys that are already cached")
+        if features.shape[0] != len(keys) or features.ndim != 3 or features.shape[1:] != cached.shape[1:]:
+            raise ValueError("features must be [N, 3, D] aligned with keys and the cached width")
+        path = self.path(spec)
+        tmp = path.with_suffix(".tmp.npz")
+        with open(tmp, "wb") as output:
+            np.savez_compressed(output, keys=np.array(cached_keys + list(keys)),
+                                features=np.concatenate([cached.astype(np.float16), features.astype(np.float16)]))
+        tmp.chmod(0o600)
+        tmp.rename(path)
+        self._write_meta(spec, {**meta, "count": len(cached_keys) + len(keys)})
+
+    def _write_meta(self, spec, meta):
+        write_meta = self.path(spec).with_suffix(".json")
         write_meta.write_text(json.dumps({"spec": asdict(spec), **meta}, indent=1, sort_keys=True) + "\n")
         write_meta.chmod(0o600)
 
 
 def extract(spec: FeatureSpec, crops: dict, keys, cache: FeatureCache, *, model=None, device=None,
             batch_size=32, checkpoint_path=None, progress=lambda message: None):
-    """Run the backbone over `keys` (crop key -> path/digest dict) and cache the result."""
-    import torch
-    from ..capture import read_image
-    from ..dataset import pixel_digest
-    if cache.has(spec):
+    """Run the backbone over `keys` (crop key -> path/digest dict) and cache the result.
+
+    A cache file that already holds every requested key is returned as is; one
+    that holds only some of them is extended with the missing crops, so a cohort
+    extracted later cannot be silently skipped.
+    """
+    keys = list(keys)
+    missing = cache.missing(spec, keys) if cache.has(spec) else keys
+    if not missing:
         return cache.load(spec)
     device = pick_device(device)
     model = model or load_backbone(spec, checkpoint_path=checkpoint_path)
+    features = _embed(spec, crops, missing, model, device, batch_size, progress)
+    meta = {"licence": BACKBONES[spec.backbone]["licence"], "device": str(device), "count": len(missing),
+            "columns": "cls/mean/gem for frozen backbones; post-neck/pre-neck/post-neck for checkpoints"}
+    if cache.has(spec):
+        progress(f"{spec.cache_id}: extending the cache with {len(missing)} missing crops")
+        cache.extend(spec, missing, features, meta)
+        return cache.load(spec)
+    cache.save(spec, missing, features, meta)
+    return list(missing), features.astype(np.float32)
+
+
+def _embed(spec, crops, keys, model, device, batch_size, progress):
+    import torch
+    from ..capture import read_image
+    from ..dataset import pixel_digest
     family = BACKBONES[spec.backbone]["family"]
     if hasattr(model, "embed"):
         model.module.to(device).eval()
@@ -212,7 +268,4 @@ def extract(spec: FeatureSpec, crops: dict, keys, cache: FeatureCache, *, model=
     features = np.concatenate(output)
     if not np.isfinite(features).all():
         raise ValueError("non-finite features")
-    cache.save(spec, list(keys), features, {"licence": BACKBONES[spec.backbone]["licence"],
-                                            "device": str(device), "count": len(keys),
-                                            "columns": "cls/mean/gem for frozen backbones; post-neck/pre-neck/post-neck for checkpoints"})
-    return list(keys), features.astype(np.float32)
+    return features

@@ -84,8 +84,9 @@ def freeze(args, log):
     cache = FeatureCache(_outside(args.cache))
     group = parse_group(args.group)
     for spec in group:
-        if not cache.has(spec):
-            raise ValueError(f"features not cached for {spec_text(spec)}; extract them first")
+        missing = cache.missing(spec, proto.keys)
+        if missing or not cache.has(spec):
+            raise ValueError(f"features not cached for {len(missing) or 'all'} protocol crops of {spec_text(spec)}; extract them first")
     method = {"schema": "phase_b_method_v1", "name": args.name, "specs": [spec_text(spec) for spec in group],
               "pooling": args.pooling, "frozen_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
               "licences": sorted({__import__("noseprint.phase_b.features", fromlist=["BACKBONES"]).BACKBONES[spec.backbone]["licence"] for spec in group})}
@@ -173,6 +174,13 @@ class FrozenMethod:
                 self.whitening = Whitening(arrays["mean"], arrays["projection"])
         self.head = load_head(Path(self.payload["head"]["path"]), self.payload["head"]["sha256"])[0] if self.payload.get("head") else None
 
+    def check_coverage(self, keys):
+        """Raise before any scoring (and before the lock) if a crop has no cached features."""
+        for spec in self.specs:
+            missing = self.cache.missing(spec, keys)
+            if missing:
+                raise ValueError(f"{self.payload['name']}: {len(missing)} crops have no cached features for {spec.cache_id}")
+
     def embeddings(self, keys):
         matrix = assemble(self.cache, self.specs, keys, self.pooling)
         if self.whitening is not None:
@@ -239,6 +247,9 @@ def heldout(args, log):
     sift = json.loads(Path(args.sift).read_text())["scores"] if args.sift else {}
     trial_sets = {"validation": proto.trials("validation"), "heldout": proto.trials("heldout"),
                   "heldout_hard": [trial_from_list(item) for item in hard_payload["trials"]]}
+    needed = sorted({key for trials in trial_sets.values() for trial in trials for key in (trial.left, trial.right)})
+    for method in methods:
+        method.check_coverage(needed)
     lock_state = _guard(work_dir, args, methods, log)
     report = {"schema": "phase_b_heldout_v1", "protocol_sha256": file_sha256(args.protocol),
               "hard_impostors_sha256": hard_payload["trials_sha256"], "lock": lock_state,

@@ -71,8 +71,8 @@ def main(argv=None):
             keys = proto.keys if "all" in args.cohort else sorted({key for cohort in args.cohort for key in proto.keys_for(cohort)})
             for backbone in args.backbone:
                 spec = _spec_from_args(args, backbone)
-                if cache.has(spec):
-                    log(f"cached already: {spec}")
+                if cache.covers(spec, keys):
+                    log(f"cached already for every requested crop: {spec}")
                     continue
                 extract(spec, proto.crops, keys, cache, device=args.device, batch_size=args.batch_size,
                         checkpoint_path=args.checkpoint, progress=log)

@@ -282,20 +282,32 @@ def fusion(args, log):
     # Dog-disjoint two-fold inside validation to estimate the gain honestly.
     halves = rank_dogs(proto.cohorts["validation"], f"{proto.settings.seed}\0fusion-folds")
     fold_a = set(halves[: len(halves) // 2])
-    in_a = np.array([trial.dog_a in fold_a for trial in trials])
-    fused = np.zeros(len(trials))
-    for train_mask in (in_a, ~in_a):
+    left_in_a = np.array([trial.dog_a in fold_a for trial in trials])
+    right_in_a = np.array([trial.dog_b in fold_a for trial in trials])
+    # A pair belongs to a fold only when both dogs do; impostor pairs that straddle
+    # the halves are left out of both fitting and evaluation, so the folds share
+    # no dog or photo.
+    within = left_in_a == right_in_a
+    fused = np.full(len(trials), np.nan)
+    for fold in (True, False):
+        train_mask = within & (left_in_a == fold)
+        eval_mask = within & (left_in_a != fold)
         model = fit_logistic(x[train_mask], y[train_mask])
-        fused[~train_mask] = apply_logistic(model, x[~train_mask])
+        fused[eval_mask] = apply_logistic(model, x[eval_mask])
     rows = {}
-    for name, scores in (("cosine_only", x[:, 0]), ("sift_only", x[:, 1]), ("fused_two_fold", fused)):
-        rows[name] = {"all_genuine": quick_metrics(scores, y).row(),
-                      "exclude_near_duplicate_genuine": quick_metrics(scores[keep], y[keep]).row()}
+    for name, scores, mask in (("cosine_only", x[:, 0], np.ones(len(trials), bool)),
+                               ("sift_only", x[:, 1], np.ones(len(trials), bool)),
+                               ("cosine_only_within_folds", x[:, 0], within),
+                               ("fused_two_fold", fused, within)):
+        rows[name] = {"all_genuine": quick_metrics(scores[mask], y[mask]).row(),
+                      "exclude_near_duplicate_genuine": quick_metrics(scores[mask & keep], y[mask & keep]).row()}
         log(f"{name}: {rows[name]['exclude_near_duplicate_genuine']}")
     final = fit_logistic(x, y)
     write_private_json(args.out, {"stage": "fusion", "cohort": "validation", "rows": rows,
                                   "final_model_fit_on_all_validation": final,
-                                  "features": ["cosine", "sift"], "folds": "dog-disjoint halves of validation"})
+                                  "features": ["cosine", "sift"],
+                                  "folds": "dog-disjoint halves of validation; both dogs of a pair in the same half",
+                                  "cross_fold_pairs_omitted": int((~within).sum())})
     return 0
 
 
