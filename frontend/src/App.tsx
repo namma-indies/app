@@ -21,6 +21,7 @@ import PendingDeletion from "./screens/PendingDeletion";
 import { forgetNoteLanguage } from "./components/NoteLanguagePicker";
 import { API_BASE } from "./apiBase";
 import { listenForAuthLinks } from "./deepLink";
+import { rememberSignedIn, wasSignedIn } from "./lastSession";
 import mark from "./assets/mark.svg";
 
 type Tab = "capture" | "dex" | "admin";
@@ -35,7 +36,13 @@ export default function App() {
   // without it, so a forged flag here reveals nothing.
   const [isModerator, setIsModerator] = useState(false);
   const [unauthorized, setUnauthorized] = useState(false);
-  const [checkingAuth, setCheckingAuth] = useState(true);
+  // Someone signed in last time gets the app at once and the probe settles
+  // behind it: holding a blank screen for the round trip made every cold start
+  // as slow as the network. Everyone else waits, so the gate never flashes past.
+  const [checkingAuth, setCheckingAuth] = useState(() => !wasSignedIn());
+  // Bumped when the person acts on their session (signs out, schedules
+  // deletion), so a probe already in flight cannot undo it when it lands.
+  const probe = useRef(0);
   const [needsConsent, setNeedsConsent] = useState(false);
   // Set while the account is scheduled for deletion (#179): the app is
   // replaced by when it goes and the way to keep it.
@@ -87,8 +94,11 @@ export default function App() {
   // load, rather than only after the user tries to submit or view the dex.
   function reprobeAuth(showLoading = true) {
     if (showLoading) setCheckingAuth(true);
+    const current = ++probe.current;
     getDex()
       .then(() => {
+        if (current !== probe.current) return;
+        rememberSignedIn(true);
         setUnauthorized(false);
         setNeedsConsent(false);
         setPendingDeletion(null);
@@ -102,6 +112,7 @@ export default function App() {
           .catch(() => setIsModerator(false));
       })
       .catch(async (err) => {
+        if (current !== probe.current) return;
         if (err instanceof UnauthorizedError) { setNeedsConsent(false); setUnauthorized(true); }
         else if (isConsentRequired(err)) {
           setUnauthorized(false);
@@ -113,6 +124,7 @@ export default function App() {
           // Everything but /account answers 403 while deletion is pending, or
           // while a moderator has suspended the account (#180).
           const account = await getAccount().catch(() => null);
+          if (current !== probe.current) return;
           // Signed in after all: /account answered. Lift the sign-in gate,
           // or a link that just signed them in would land on it again.
           if (account?.status === "pending_deletion" || account?.suspended) setUnauthorized(false);
@@ -125,8 +137,14 @@ export default function App() {
   }
 
   useEffect(() => {
-    reprobeAuth();
+    reprobeAuth(!wasSignedIn());
   }, []);
+
+  // However the session ended (probe, a 401 anywhere, signing out, a ban),
+  // the next launch goes back to waiting for the server's answer.
+  useEffect(() => {
+    if (unauthorized || pendingDeletion || suspended) rememberSignedIn(false);
+  }, [unauthorized, pendingDeletion, suspended]);
 
   useEffect(() => {
     // Last policy the server reported. While it says consent is off, resume
@@ -156,6 +174,9 @@ export default function App() {
   }, []);
 
   async function signOut() {
+    probe.current++;
+    rememberSignedIn(false);
+    setCheckingAuth(false);
     forgetNoteLanguage();
     await fetch(`${API_BASE}/auth/logout`, {
       method: "POST",
@@ -207,7 +228,7 @@ export default function App() {
         </div>
         {deletingAccount && (
           <DeleteAccount onClose={() => setDeletingAccount(false)}
-            onScheduled={(account) => { setDeletingAccount(false); setSuspended(false); setPendingDeletion(account); }}
+            onScheduled={(account) => { probe.current++; setDeletingAccount(false); setSuspended(false); setPendingDeletion(account); }}
             onUnauthorized={() => { setDeletingAccount(false); setUnauthorized(true); }} />
         )}
       </div>
@@ -252,7 +273,7 @@ export default function App() {
       </p>}
       {deletingAccount && (
         <DeleteAccount onClose={() => setDeletingAccount(false)}
-          onScheduled={(account) => { setDeletingAccount(false); setPendingDeletion(account); }}
+          onScheduled={(account) => { probe.current++; setDeletingAccount(false); setPendingDeletion(account); }}
           onUnauthorized={() => { setDeletingAccount(false); setUnauthorized(true); }} />
       )}
       {showingBlocks && (

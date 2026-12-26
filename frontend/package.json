@@ -17,6 +17,8 @@
     "@capacitor/core": "^8.5.0",
     "@capacitor/haptics": "^8.0.2",
     "@capacitor/ios": "^8.5.0",
+    "@fontsource/quicksand": "^6.0.0",
+    "@fontsource/silkscreen": "^6.0.0",
     "idb": "^8.0.0",
     "maplibre-gl": "^4.7.1",
     "react": "^18.3.1",
