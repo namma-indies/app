@@ -18,6 +18,7 @@ import DogSprite from "../components/DogSprite";
 import ImportOriginPrompt from "../components/ImportOriginPrompt";
 import { chooseFromGalleryIfNative, isNative, takePhotoIfNative,
   recordVideoIfNative,
+  shutterIsFilePicker,
 } from "../capture/takePhoto";
 import {
   originFromExif,
@@ -35,6 +36,10 @@ import { useReloadGuard } from "../update/reloadGuard";
 import { CONSENT_ACCEPTED_EVENT } from "../consentEvents";
 
 const MAX_PHOTOS = 5;
+
+function withoutPlace(md: PhotoMetadata): PhotoMetadata {
+  return { ...md, has_location: false, lat: null, lng: null };
+}
 
 
 function Chips<T extends string>({
@@ -125,13 +130,18 @@ export default function Capture() {
   // taken, which overrides the live clock and GPS fix in submit().
   const [origin, setOrigin] = useState<ImportOrigin | null>(null);
   // Non-null while we're asking the person for what the file didn't say.
-  const [asking, setAsking] = useState<{ file: File; md: PhotoMetadata; request: number } | null>(null);
+  const [asking, setAsking] = useState<{ file: File; md: PhotoMetadata; request: number; fromShutter?: boolean } | null>(null);
+  // `origin` is for a photo picked through the shutter on a computer (#22).
+  // Unlike an import, more photos of the same moment can join it.
+  const [originTakesMore, setOriginTakesMore] = useState(false);
   const [readingImport, setReadingImport] = useState(false);
   const importRequest = useRef(0);
   const locationRequest = useRef(0);
   // Bumps on reset and when a new shutter photo replaces the metadata read, so
   // a slow preflight for a removed photo can't write into the next capture.
   const shutterRequest = useRef(0);
+  // The person set the place themselves, so no photo's file may replace it.
+  const placeSetByHand = useRef(false);
   // Where this sighting happened, resolved BEFORE submit rather than during it.
   // The old code called for a fix inside submit(), so a slow lock looked like
   // the save had hung -- and when it timed out the sighting saved with no
@@ -228,11 +238,13 @@ export default function Capture() {
    * That is the same guarantee the import path already has.
    */
   function readShutterMetadata(f: File) {
-    const request = ++shutterRequest.current;
+    // Not bumped per photo: a second photo must not cancel the first one's read.
+    const request = shutterRequest.current;
     void readPhotoMetadata(f)
-      .then((md) => {
+      .then((read) => {
         if (request !== shutterRequest.current) return;
-        setShutterMd(md);
+        const md = placeSetByHand.current ? withoutPlace(read) : read;
+        keepShutterMetadata(md);
         if (md.has_location && md.lat != null && md.lng != null) {
           // The file knew where. Use it and stop asking the browser: a live
           // fix that lands after this must not override the file's own stamp.
@@ -242,8 +254,14 @@ export default function Capture() {
         }
       })
       .catch(() => {
-        if (request === shutterRequest.current) setShutterMd(NO_METADATA);
+        if (request === shutterRequest.current) keepShutterMetadata(NO_METADATA);
       });
+  }
+
+  /** Several photos are one sighting, so the first file that knew its place
+   * speaks for all of them; a later one that knows less must not erase it. */
+  function keepShutterMetadata(md: PhotoMetadata) {
+    setShutterMd((prev) => (prev?.has_location || (prev?.has_date && !md.has_location) ? prev : md));
   }
 
   function addPhoto(f: File) {
@@ -253,6 +271,10 @@ export default function Capture() {
     setOrigin(null);
     readShutterMetadata(f);
     beginLocating();
+    appendPhoto(f);
+  }
+
+  function appendPhoto(f: File) {
     setPhotos((prev) => (prev.length >= MAX_PHOTOS ? prev : [...prev, f]));
     setPreviewUrls((prev) =>
       prev.length >= MAX_PHOTOS ? prev : [...prev, URL.createObjectURL(f)],
@@ -264,7 +286,17 @@ export default function Capture() {
     // Reset now so choosing the same file again still fires a change event.
     if (fileRef.current) fileRef.current.value = "";
     if (!f) return;
-    addPhoto(f);
+    if (photos.length > 0 && origin) {
+      // Joins a photo whose time and place the person has already given.
+      appendPhoto(f);
+    } else if (photos.length === 0 && shutterIsFilePicker()) {
+      // A computer's browser ignores `capture` and opens a file picker, so this
+      // photo can be from any day and any street (#22). Read it as an import:
+      // what the file doesn't say is asked, never filled in with here-and-now.
+      void onImportFile(f, undefined, true);
+    } else {
+      addPhoto(f);
+    }
   }
 
   function acceptVideo(f: File) {
@@ -322,7 +354,7 @@ export default function Capture() {
   }
 
   /** One file per import: media chosen together need not share a time or place. */
-  function stageImport(f: File, o: ImportOrigin) {
+  function stageImport(f: File, o: ImportOrigin, takesMore = false) {
     previewUrls.forEach((url) => URL.revokeObjectURL(url));
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     const clip = isVideoFile(f);
@@ -334,9 +366,10 @@ export default function Capture() {
     setLocating(false);
     setPlace(null);
     setOrigin(o);
+    setOriginTakesMore(takesMore);
   }
 
-  async function onImportFile(f: File, request = ++importRequest.current) {
+  async function onImportFile(f: File, request = ++importRequest.current, fromShutter = false) {
     setReadingImport(false);
     setAsking(null);
     if (isVideoFile(f)) {
@@ -369,11 +402,11 @@ export default function Capture() {
       const capturedAt = resolveCapturedAt(md.captured_at_local, md.utc_offset_minutes);
       if (capturedAt && md.has_location && md.lat != null && md.lng != null) {
         // The file knew both. Nothing to ask.
-        stageImport(f, originFromExif(capturedAt, md.lat, md.lng));
+        stageImport(f, originFromExif(capturedAt, md.lat, md.lng), fromShutter);
         return;
       }
       // Ask for missing provenance rather than defaulting to here-and-now.
-      setAsking({ file: f, md, request });
+      setAsking({ file: f, md, request, fromShutter });
     } finally {
       // Hand off to photos/asking in the same commit; an older request must
       // not release the hold belonging to a newer selection.
@@ -448,6 +481,8 @@ export default function Capture() {
     if (videoRef.current) videoRef.current.value = "";
     if (importRef.current) importRef.current.value = "";
     setOrigin(null);
+    setOriginTakesMore(false);
+    placeSetByHand.current = false;
     setAsking(null);
     setShutterMd(null);
     setConfirmingPlaceless(false);
@@ -507,7 +542,9 @@ export default function Capture() {
       accuracy = undefined; // EXIF carries no accuracy worth trusting.
       geoSource = "exif";
     } else {
-      capturedAt = new Date().toISOString();
+      // A place set by hand replaces the file's, but not the file's date.
+      capturedAt = (shutterMd && resolveCapturedAt(shutterMd.captured_at_local, shutterMd.utc_offset_minutes))
+        ?? new Date().toISOString();
       // Already resolved, or deliberately left empty. Never acquired here:
       // that is what made LOG IT appear to hang for eight seconds and then
       // save something invisible.
@@ -670,7 +707,7 @@ export default function Capture() {
                     date and place, and a live camera photo added beside it
                     would be from a different time and street. One import is
                     one sighting. */}
-                {photos.length < MAX_PHOTOS && !origin && (
+                {photos.length < MAX_PHOTOS && (!origin || originTakesMore) && (
                   <button
                     type="button"
                     className="filmstrip-add"
@@ -822,6 +859,8 @@ export default function Capture() {
         <LocationPicker
           initial={place ? { lat: place.lat, lng: place.lng } : null}
           onPick={(p) => {
+            placeSetByHand.current = true;
+            setShutterMd((md) => md && withoutPlace(md));
             setPlace(p);
             setGeoFailed(false);
             setPicking(false);
@@ -836,7 +875,7 @@ export default function Capture() {
           md={asking.md}
           mediaKind={isVideoFile(asking.file) ? "video" : "photo"}
           onConfirm={(o) => {
-            stageImport(asking.file, o);
+            stageImport(asking.file, o, asking.fromShutter);
             setAsking(null);
           }}
           onCancel={() => { importRequest.current++; setAsking(null); }}
