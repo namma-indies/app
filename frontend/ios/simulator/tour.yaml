@@ -10,6 +10,10 @@ appId: org.nammaindies.app
     timeout: 60000
 - takeScreenshot: 01-sign-in
 - tapOn: "Use a passcode"
+# A hosted Mac can take longer over a new screen than a tap waits by itself.
+- extendedWaitUntil:
+    visible: "your email works best"
+    timeout: 60000
 - tapOn: "your email works best"
 - inputText: "Asha"
 - tapOn: "shared code"
