@@ -42,8 +42,10 @@ as_pg() { if [ "$(id -u)" = 0 ]; then su postgres -s /bin/bash -c "$(printf '%q 
 
 install_postgres() {
   if [ "$(uname)" = Darwin ]; then
-    brew list postgresql@17 postgis pgvector >/dev/null 2>&1 ||
-      HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet postgresql@17 postgis pgvector
+    brew list postgresql@17 postgis pgvector >/dev/null 2>&1 && return
+    say "installing Postgres 17, PostGIS and pgvector"
+    HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 \
+      brew install --quiet postgresql@17 postgis pgvector
     return
   fi
   local ext=/usr/share/postgresql/16/extension sudo=""
@@ -137,6 +139,7 @@ make_cert() {
 
 up() {
   install_postgres
+  say "starting Postgres"
   start_postgres
   start_minio
   make_cert

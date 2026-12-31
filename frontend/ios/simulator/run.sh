@@ -20,8 +20,10 @@ VITE_NATIVE_API_BASE=https://localhost:8443 npm run build
 npx cap sync ios
 
 # The app and the server have nothing to do with each other until both exist.
+: >"$OUT/server-setup.log"
 "$STACK" up >"$OUT/server-setup.log" 2>&1 &
 stack=$!
+tail -f "$OUT/server-setup.log" | while read -r line; do echo "$(date +%T) [server] $line"; done &
 xcodebuild build -quiet -workspace ios/App/App.xcworkspace -scheme App -configuration Debug \
   -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
   -derivedDataPath /tmp/indiedex-xcode CODE_SIGNING_ALLOWED=NO
@@ -36,8 +38,14 @@ xcrun simctl boot "$device" 2>/dev/null || true
 xcrun simctl bootstatus "$device" -b >/dev/null
 xcrun simctl list devices booted
 
-wait "$stack" || { cat "$OUT/server-setup.log"; exit 1; }
-cat "$OUT/server-setup.log"
+# Bounded, and says what it was doing: a silent wait here cost a whole run once.
+for _ in $(seq 1 300); do kill -0 "$stack" 2>/dev/null || break; sleep 1; done
+if kill -0 "$stack" 2>/dev/null || ! wait "$stack"; then
+  echo "the local server never came up"
+  ps -axo pid,ppid,etime,command | grep -v "/System/\|/usr/libexec" | tail -40 | cut -c1-200
+  tail -n 15 /tmp/indiedex-dev/log/*.log
+  exit 1
+fi
 
 xcrun simctl ui "$device" appearance "$LOOK"
 xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100
