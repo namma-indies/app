@@ -31,9 +31,10 @@ appId: org.nammaindies.app
           timeout: 60000
 - takeScreenshot: 02-spot
 - tapOn: ".*INDIEDEX"
+# The map is drawn without a graphics card on a hosted Mac, so this is slow.
 - extendedWaitUntil:
     visible: "JOURNAL"
-    timeout: 30000
+    timeout: 120000
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 03-indiedex

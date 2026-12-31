@@ -60,10 +60,13 @@ xcrun simctl install "$device" /tmp/indiedex-xcode/Build/Products/Debug-iphonesi
 xcrun simctl privacy "$device" grant location "$APP"
 
 finish() {
+  status=$?
   if [ -n "${video:-}" ]; then kill -INT "$video"; wait "$video"; fi
   xcrun simctl io "$device" screenshot "$OUT/last-screen.png" >/dev/null 2>&1
   cp /tmp/indiedex-dev/log/api.log "$OUT/server.log"
   cp -R ~/.maestro/tests "$OUT/maestro" 2>/dev/null
+  [ "$status" = 0 ] || python3 "$HERE/what-was-on-screen.py" "$OUT/maestro"
+  [ "$status" = 0 ] || tail -n 25 "$OUT/server.log"
 }
 trap finish EXIT
 # Off by default: recording slows a hosted Mac down a lot.
