@@ -23,6 +23,7 @@ vi.mock("@capacitor/camera", () => ({
 import {
   chooseFromGalleryIfNative,
   recordVideoIfNative,
+  shutterIsFilePicker,
   takePhotoIfNative,
 } from "./takePhoto";
 
@@ -251,5 +252,21 @@ describe("recordVideoIfNative", () => {
     isNativePlatform.mockReturnValue(true);
     recordVideo.mockResolvedValue({});
     expect(await recordVideoIfNative()).toBeNull();
+  });
+});
+
+describe("shutterIsFilePicker (#22)", () => {
+  const pointer = (kind: "fine" | "coarse") =>
+    vi.stubGlobal("window", { matchMedia: (q: string) => ({ matches: q === `(pointer: ${kind})` }) });
+
+  it("is true for a mouse in a browser, false for a touch screen or the native app", () => {
+    isNativePlatform.mockReturnValue(false);
+    pointer("fine");
+    expect(shutterIsFilePicker()).toBe(true);
+    pointer("coarse");
+    expect(shutterIsFilePicker()).toBe(false);
+    isNativePlatform.mockReturnValue(true);
+    pointer("fine");
+    expect(shutterIsFilePicker()).toBe(false);
   });
 });

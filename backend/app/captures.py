@@ -150,7 +150,11 @@ async def status(conn, storage, capture):
     sounds = for_sighting((await heard(conn, storage, [capture["id"]]))[capture["id"]], None)
     open_suggestions, answered_suggestions = await for_capture(
         conn, capture["id"], {i.instance_id: i.details.model_dump() for i in instances})
-    return CaptureStatus(**await receipt(conn, capture), revision=capture["revision"],
+    preview = await conn.fetchrow("""SELECT p.s3_key FROM photos p WHERE p.capture_id=$1
+        AND NOT EXISTS(SELECT 1 FROM animal_instances a WHERE a.evidence_photo_id=p.id)
+        ORDER BY p.created_at,p.id LIMIT 1""", capture["id"])
+    preview_url = None if preview is None else (await storage.urls([thumb_key(preview["s3_key"])]))[0]
+    return CaptureStatus(**await receipt(conn, capture), revision=capture["revision"], preview_thumb_url=preview_url,
         captured_at=capture["captured_at"], note=decoded(capture["attrs"]).get("note"),
         instances=instances, groups=groups, excluded_instance_ids=excluded, animal_hints=hints,
         suggestions=open_suggestions, answered_suggestions=answered_suggestions,

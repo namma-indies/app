@@ -26,6 +26,18 @@ export function isNative(): boolean {
   return Capacitor.isNativePlatform();
 }
 
+/** Whether the shutter's file input opens a file picker instead of a camera.
+ *
+ * `capture="environment"` opens the camera on phones and tablets; desktop
+ * browsers ignore it (#22). Nothing reports that directly, so this goes by the
+ * main pointer: a mouse or trackpad means a computer. Unknown counts as a
+ * phone, where asking about every photo would get in the way.
+ */
+export function shutterIsFilePicker(): boolean {
+  if (isNative() || typeof window === "undefined" || !window.matchMedia) return false;
+  return window.matchMedia("(pointer: fine)").matches;
+}
+
 function isCancellation(err: unknown): boolean {
   const message = err instanceof Error ? err.message : String(err);
   return message.toLowerCase().includes("cancel");

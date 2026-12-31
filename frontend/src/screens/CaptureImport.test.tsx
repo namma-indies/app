@@ -10,6 +10,7 @@ vi.mock("../offline/queue", () => ({
 }));
 
 vi.mock("../capture/takePhoto", () => ({
+  shutterIsFilePicker: vi.fn(() => false), // a phone, unless a test says computer
   takePhotoIfNative: vi.fn(),
   chooseFromGalleryIfNative: vi.fn(),
   isNative: vi.fn(() => false), // web path unless a test enables the native picker
@@ -23,7 +24,7 @@ vi.mock("../api", async (importOriginal) => {
 
 import { enqueue, flush } from "../offline/queue";
 import Capture from "./Capture";
-import { chooseFromGalleryIfNative, isNative } from "../capture/takePhoto";
+import { chooseFromGalleryIfNative, isNative, shutterIsFilePicker } from "../capture/takePhoto";
 import { UnauthorizedError, type PhotoMetadata } from "../api";
 import { createUpdateController } from "../update/appUpdate";
 import { isBusy, onBusyChange } from "../update/reloadGuard";
@@ -71,6 +72,7 @@ beforeEach(() => {
   vi.mocked(flush).mockReset().mockResolvedValue(undefined);
   readPhotoMetadata.mockReset();
   vi.mocked(isNative).mockReset().mockReturnValue(false);
+  vi.mocked(shutterIsFilePicker).mockReset().mockReturnValue(false);
   vi.mocked(chooseFromGalleryIfNative).mockReset();
   Object.defineProperty(URL, "createObjectURL", {
     value: (b: Blob) => `blob:${(b as File).name}`,
@@ -600,5 +602,100 @@ describe("shutter capture: the photo's own EXIF (#82)", () => {
 
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
     expect(screen.getByText(/Precise Location on/)).toBeInTheDocument();
+  });
+});
+
+describe("the shutter on a computer is a file picker (#22)", () => {
+  const DATE_ONLY = { ...FULL_EXIF, lat: null, lng: null, has_location: false };
+  const pick = (name: string) =>
+    userEvent.upload(screen.getByLabelText("capture photo") as HTMLInputElement, oldPhoto(name));
+  const logged = async () => {
+    await userEvent.click(screen.getByText("LOG IT"));
+    await waitFor(() => expect(enqueue).toHaveBeenCalled());
+    return vi.mocked(enqueue).mock.calls[0][0];
+  };
+
+  beforeEach(() => {
+    vi.mocked(shutterIsFilePicker).mockReturnValue(true);
+    // The laptop knows where it is, which is not where the photo was taken.
+    Object.defineProperty(navigator, "geolocation", {
+      value: { getCurrentPosition: (ok: PositionCallback) =>
+        ok({ coords: { latitude: 9.9, longitude: 79.9, accuracy: 5 } } as GeolocationPosition) },
+      configurable: true,
+    });
+  });
+
+  it("asks where a dated photo with no place was taken, and keeps its date", async () => {
+    readPhotoMetadata.mockResolvedValue(DATE_ONLY);
+    render(<Capture />);
+    await pick("old.jpg");
+    await userEvent.click(await screen.findByText("Add without a place"));
+    const input = await logged();
+    expect(input.captured_at).toBe("2026-08-05T13:12:11.000Z");
+    expect(input.lat).toBeUndefined();
+    expect(input.geo_source).toBe("none");
+  });
+
+  it("asks when a photo that says nothing was taken, instead of using now", async () => {
+    readPhotoMetadata.mockResolvedValue(NOTHING);
+    render(<Capture />);
+    await pick("stripped.jpg");
+    expect(await screen.findByLabelText(/roughly when/)).toHaveValue("");
+    await userEvent.click(screen.getByText("Add without a place"));
+    expect(screen.getByRole("alert")).toHaveTextContent("rough date and time");
+    expect(screen.queryByText("LOG IT")).not.toBeInTheDocument();
+  });
+
+  it("takes more photos of the same moment without changing its date or place", async () => {
+    readPhotoMetadata.mockResolvedValue(FULL_EXIF);
+    render(<Capture />);
+    await pick("one.jpg");
+    expect(await screen.findByLabelText("Add another photo")).toBeInTheDocument();
+    readPhotoMetadata.mockResolvedValue(NOTHING);
+    await pick("two.jpg");
+    const input = await logged();
+    expect(input.photos).toHaveLength(2);
+    expect(input.captured_at).toBe("2026-08-05T13:12:11.000Z");
+    expect(input.lat).toBeCloseTo(12.9352, 5);
+    expect(input.geo_source).toBe("exif");
+  });
+});
+
+describe("shutter photos on a phone keep what the first one knew", () => {
+  const shoot = (name: string) =>
+    userEvent.upload(screen.getByLabelText("capture photo") as HTMLInputElement, oldPhoto(name));
+
+  it("a second photo with no metadata does not erase the first one's place and date", async () => {
+    readPhotoMetadata.mockResolvedValueOnce(FULL_EXIF).mockResolvedValueOnce(NOTHING);
+    render(<Capture />);
+    await shoot("one.jpg");
+    await shoot("two.jpg");
+    await userEvent.click(screen.getByText("LOG IT"));
+    await waitFor(() => expect(enqueue).toHaveBeenCalled());
+    const input = vi.mocked(enqueue).mock.calls[0][0];
+    expect(input.photos).toHaveLength(2);
+    expect(input.captured_at).toBe("2026-08-05T13:12:11.000Z");
+    expect(input.geo_source).toBe("exif");
+  });
+
+  it("a place set by hand beats the file's, whichever photo comes next", async () => {
+    readPhotoMetadata.mockResolvedValue(FULL_EXIF);
+    render(<Capture />);
+    await shoot("one.jpg");
+    await userEvent.click(screen.getByRole("button", { name: /change/ }));
+    await userEvent.click(screen.getByText("ENTER COORDINATES"));
+    const [lat, lng] = screen.getAllByRole("textbox").filter((el) => el.closest(".location-picker"));
+    await userEvent.clear(lat);
+    await userEvent.type(lat, "10.2381");
+    await userEvent.clear(lng);
+    await userEvent.type(lng, "77.4892");
+    await userEvent.click(screen.getByText(/USE THESE|USE THIS|SAVE/));
+    await shoot("two.jpg");
+    await userEvent.click(screen.getByText("LOG IT"));
+    await waitFor(() => expect(enqueue).toHaveBeenCalled());
+    const input = vi.mocked(enqueue).mock.calls[0][0];
+    expect(input.lat).toBeCloseTo(10.2381, 5);
+    expect(input.geo_source).toBe("pin");
+    expect(input.captured_at).toBe("2026-08-05T13:12:11.000Z");
   });
 });
