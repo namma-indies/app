@@ -110,6 +110,12 @@ jobs:
           node-version: "22"
 
       - name: Install frontend deps and build web assets
+        env:
+          # Build-time flags are off unless set, and the store builds bake in
+          # their own copy of the web app: production's .env never reaches
+          # here. Keep these the same as production's, so the phone app and
+          # the website carry the same features (#188).
+          VITE_VOICE_NOTES_ENABLED: "true"
         run: |
           npm ci
           npm run build
