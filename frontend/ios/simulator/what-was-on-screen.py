@@ -21,9 +21,6 @@ def walk(node, seen):
             walk(value, seen)
 
 
-for path in sorted(Path(sys.argv[1]).rglob("*.json")):
+for path in sorted(Path(sys.argv[1]).rglob("step-*.json")):
     print(f"On screen, from {path.name}:")
     walk(json.loads(path.read_text()), set())
-for path in sorted(Path(sys.argv[1]).rglob("maestro.log")):
-    print(f"Last lines of {path.name}:")
-    print("\n".join(line[:300] for line in path.read_text(errors="replace").splitlines()[-25:]))
