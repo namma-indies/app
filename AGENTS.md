@@ -185,6 +185,10 @@ declares no licence at all**. Both are unresolved for a public launch.
 
 ## Local development
 
+**No laptop, or in a cloud container: `docs/cloud-development.md`.** One command
+runs the whole app on made-up data, and a workflow runs it on an iPhone
+simulator. What follows is the Docker setup for a developer machine.
+
 The dev stack is `docker-compose.dev.yml` (Postgres+PostGIS+pgvector, MinIO).
 
 **Every default port collides on some machines**, so the whole local stack is
