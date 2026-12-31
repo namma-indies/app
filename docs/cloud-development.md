@@ -24,9 +24,18 @@ Frontend tests need none of this: `cd frontend && npx vitest run`.
 
 The **iOS simulator** workflow builds the app, starts the same server beside
 it, signs in, opens each main screen, and keeps pictures as the
-`ios-simulator` artifact for 14 days. It runs on every pull request that
-touches the frontend, or by hand from the Actions tab, in light or dark mode
-and with a video if you want one. Expect it to take about 15 minutes.
+`ios-simulator` artifact for 14 days. It takes about half an hour, mostly
+the hosted Mac being slow, so it runs by itself only on pull requests that
+change the iOS app itself. For anything else, start it on your branch from the
+Actions tab, or with
+
+```
+gh api -X POST repos/namma-indies/app/actions/workflows/ios-simulator.yml/dispatches \
+  -f ref=YOUR-BRANCH -f 'inputs[look]=light'
+```
+
+It can run in light or dark mode, and with a video if you want one. When it
+fails, the end of its log lists what was on screen.
 To look at another screen, add it to `frontend/ios/simulator/tour.yaml`.
 
 It is free while this repository is public. The results are public too.

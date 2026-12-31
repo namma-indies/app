@@ -1,17 +1,19 @@
 name: iOS simulator
 
 # Runs the app in an iPhone simulator on a hosted Mac, against a local server
-# with made-up data, and keeps pictures of the main screens. This
-# is how someone without a Mac to hand (Claude's cloud threads included) sees
+# with made-up data, and keeps pictures of the main screens. This is how someone without a Mac to hand (Claude's cloud threads included) sees
 # what a change looks like on iOS. No signing, no secrets, no live server.
+#
+# About half an hour, so it runs by itself only on changes to the iOS app
+# itself. For anything else, start it by hand on the branch.
 #
 # Free: this repository is public and macos-latest is a standard runner.
 # Results are public too, which is why the data is made up.
 on:
   pull_request:
     paths:
-      - "frontend/**"
-      - "!frontend/android/**"
+      - "frontend/ios/**"
+      - "frontend/capacitor.config.ts"
       - "scripts/dev-*"
       - "backend/scripts/seed_dev.py"
       - ".github/workflows/ios-simulator.yml"
