@@ -11,6 +11,7 @@ vi.mock("../offline/queue", () => ({
 }));
 
 vi.mock("../capture/takePhoto", () => ({
+  shutterIsFilePicker: vi.fn(() => false), // a phone, unless a test says computer
   takePhotoIfNative: vi.fn(),
   chooseFromGalleryIfNative: vi.fn(),
   // These tests exercise the web path, where the component drives the hidden
