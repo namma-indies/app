@@ -1,0 +1,28 @@
+# Opens every main screen and takes a picture of each. Add a screen here when
+# a change needs looking at on iOS.
+appId: org.nammaindies.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Tap to open camera"
+    timeout: 60000
+- takeScreenshot: 02-spot
+- tapOn: ".*INDIEDEX"
+- extendedWaitUntil:
+    visible: "JOURNAL"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 03-indiedex
+- tapOn: "JOURNAL"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 04-journal
+- tapOn: "DOGS"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 05-dogs
+- tapOn: ".*ADMIN"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 06-admin

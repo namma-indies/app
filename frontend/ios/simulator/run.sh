@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Builds the iOS app, runs it in a simulator against a local server with
+# made-up data, and leaves pictures and a video in the folder given.
+# macOS with Xcode only; .github/workflows/ios-simulator.yml runs it on a
+# hosted Mac. See docs/cloud-development.md.
+#
+#   frontend/ios/simulator/run.sh OUTPUT_FOLDER [light|dark]
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+FRONTEND="$(cd "$HERE/../.." && pwd)"
+STACK="$FRONTEND/../scripts/dev-stack.sh"
+mkdir -p "$1"; OUT="$(cd "$1" && pwd)"
+LOOK="${2:-light}"
+APP=org.nammaindies.app
+
+cd "$FRONTEND"
+[ -d node_modules ] || npm ci --no-audit --no-fund
+VITE_NATIVE_API_BASE=https://localhost:8443 npm run build
+npx cap sync ios
+
+# The app and the server have nothing to do with each other until both exist.
+"$STACK" up >"$OUT/server-setup.log" 2>&1 &
+stack=$!
+xcodebuild build -quiet -workspace ios/App/App.xcworkspace -scheme App -configuration Debug \
+  -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
+  -derivedDataPath /tmp/indiedex-xcode CODE_SIGNING_ALLOWED=NO
+
+device="$(xcrun simctl list devices available --json | python3 -c '
+import json, re, sys
+found = [(tuple(map(int, re.findall(r"\d+", rt.split("iOS-")[1]))), d["name"], d["udid"])
+         for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS-" in rt
+         for d in ds if re.fullmatch(r"iPhone \d+( Pro)?", d["name"])]
+print(max(found)[2])')"
+xcrun simctl boot "$device" 2>/dev/null || true
+xcrun simctl bootstatus "$device" -b >/dev/null
+xcrun simctl list devices booted
+
+wait "$stack" || { cat "$OUT/server-setup.log"; exit 1; }
+cat "$OUT/server-setup.log"
+
+xcrun simctl ui "$device" appearance "$LOOK"
+xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100
+xcrun simctl keychain "$device" add-root-cert /tmp/indiedex-dev/ca.crt
+xcrun simctl location "$device" set 12.9763,77.5929
+# The simulator has no camera; this gives "add from your gallery" a photo.
+xcrun simctl addmedia "$device" "$FRONTEND/../backend/tests/fixtures/dogs/lemon_0.jpg"
+xcrun simctl install "$device" /tmp/indiedex-xcode/Build/Products/Debug-iphonesimulator/App.app
+xcrun simctl privacy "$device" grant location "$APP"
+
+finish() {
+  kill -INT "${video:-}" 2>/dev/null && wait "$video" 2>/dev/null
+  xcrun simctl io "$device" screenshot "$OUT/last-screen.png" >/dev/null 2>&1
+  cp /tmp/indiedex-dev/log/api.log "$OUT/server.log"
+}
+trap finish EXIT
+xcrun simctl io "$device" recordVideo --codec h264 --force "$OUT/tour.mp4" >/dev/null 2>&1 &
+video=$!
+
+cd "$OUT"
+export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=180000
+maestro --device "$device" test "$HERE/sign-in.yaml"
+"$STACK" adopt
+maestro --device "$device" test "$HERE/tour.yaml"

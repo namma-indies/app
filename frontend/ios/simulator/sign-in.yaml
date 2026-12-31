@@ -1,0 +1,18 @@
+# Joins with the passcode, the way a new tester does.
+appId: org.nammaindies.app
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Use a passcode"
+    timeout: 60000
+- takeScreenshot: 01-sign-in
+- tapOn: "Use a passcode"
+- tapOn: "your email works best"
+- inputText: "Asha"
+- tapOn: "shared code"
+- inputText: "dev-join"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Tap to open camera"
+    timeout: 60000
