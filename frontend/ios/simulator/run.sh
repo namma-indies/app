@@ -14,6 +14,15 @@ mkdir -p "$1"; OUT="$(cd "$1" && pwd)"
 LOOK="${2:-light}"
 APP=org.nammaindies.app
 
+# First, because a fresh hosted Mac takes minutes over the first boot.
+device="$(xcrun simctl list devices available --json | python3 -c '
+import json, re, sys
+found = [(tuple(map(int, re.findall(r"\d+", rt.split("iOS-")[1]))), d["name"], d["udid"])
+         for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS-" in rt
+         for d in ds if re.fullmatch(r"iPhone \d+( Pro)?", d["name"])]
+print(max(found)[2])')"
+xcrun simctl boot "$device" 2>/dev/null || true
+
 cd "$FRONTEND"
 [ -d node_modules ] || npm ci --no-audit --no-fund
 VITE_NATIVE_API_BASE=https://localhost:8443 npm run build
@@ -28,16 +37,6 @@ xcodebuild build -quiet -workspace ios/App/App.xcworkspace -scheme App -configur
   -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
   -derivedDataPath /tmp/indiedex-xcode CODE_SIGNING_ALLOWED=NO
 
-device="$(xcrun simctl list devices available --json | python3 -c '
-import json, re, sys
-found = [(tuple(map(int, re.findall(r"\d+", rt.split("iOS-")[1]))), d["name"], d["udid"])
-         for rt, ds in json.load(sys.stdin)["devices"].items() if "iOS-" in rt
-         for d in ds if re.fullmatch(r"iPhone \d+( Pro)?", d["name"])]
-print(max(found)[2])')"
-xcrun simctl boot "$device" 2>/dev/null || true
-xcrun simctl bootstatus "$device" -b >/dev/null
-xcrun simctl list devices booted
-
 # Bounded, and says what it was doing: a silent wait here cost a whole run once.
 for _ in $(seq 1 300); do kill -0 "$stack" 2>/dev/null || break; sleep 1; done
 if kill -0 "$stack" 2>/dev/null || ! wait "$stack"; then
@@ -46,6 +45,10 @@ if kill -0 "$stack" 2>/dev/null || ! wait "$stack"; then
   tail -n 15 /tmp/indiedex-dev/log/*.log
   exit 1
 fi
+
+echo "waiting for the simulator"
+xcrun simctl bootstatus "$device" -b >/dev/null
+xcrun simctl list devices booted | grep Booted
 
 xcrun simctl ui "$device" appearance "$LOOK"
 xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100

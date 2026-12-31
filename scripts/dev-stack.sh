@@ -27,6 +27,9 @@ MICROMAMBA=2.10.0-1
 
 mkdir -p /tmp/indiedex-dev/log
 
+# What production runs (Dockerfile). A newer default Python has no wheels for
+# some of the dependencies.
+export UV_PYTHON=3.12
 export DATABASE_URL="postgresql://postgres@127.0.0.1:$PG_PORT/indiedex_dev"
 export DATABASE_URL_SYNC="postgresql+psycopg://postgres@127.0.0.1:$PG_PORT/indiedex_dev"
 export TEST_DATABASE_URL="postgresql://postgres@127.0.0.1:$PG_PORT/indiedex_test"
