@@ -1,11 +1,34 @@
-# Opens every main screen and takes a picture of each. Add a screen here when
-# a change needs looking at on iOS.
+# Joins with the passcode, the way a new tester does, then opens every main
+# screen and takes a picture of each. Add a screen here when a change needs
+# looking at on iOS. One flow, because starting a second costs minutes.
 appId: org.nammaindies.app
 ---
-- launchApp
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Use a passcode"
+    timeout: 60000
+- takeScreenshot: 01-sign-in
+- tapOn: "Use a passcode"
+- tapOn: "your email works best"
+- inputText: "Asha"
+- tapOn: "shared code"
+- inputText: "dev-join"
+- pressKey: Enter
 - extendedWaitUntil:
     visible: "Tap to open camera"
     timeout: 60000
+# run.sh gives the new account the made-up sightings as soon as it exists; the
+# app sees them, and the moderator's ADMIN tab, the next time it opens.
+- repeat:
+    times: 12
+    while:
+      notVisible: ".*ADMIN"
+    commands:
+      - launchApp
+      - extendedWaitUntil:
+          visible: "Tap to open camera"
+          timeout: 60000
 - takeScreenshot: 02-spot
 - tapOn: ".*INDIEDEX"
 - extendedWaitUntil:

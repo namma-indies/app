@@ -132,11 +132,15 @@ up() {
   start_postgres
   start_minio
   make_cert
-  say "installing the backend and building the web app"
+  say "installing the backend${DEV_STACK_SKIP_WEB:+ (no web app)}"
   (cd "$ROOT/backend" && uv sync --frozen --quiet)
-  [ -d "$ROOT/frontend/node_modules" ] || (cd "$ROOT/frontend" && npm ci --no-audit --no-fund --silent)
-  # Always rebuilt: the API serves this folder, and a stale one hides your change.
-  (cd "$ROOT/frontend" && npm run build) >"$STATE/log/web-build.log" 2>&1 || fail "the web build failed:" web-build
+  # The simulator run brings its own copy of the web app.
+  if [ -z "${DEV_STACK_SKIP_WEB:-}" ]; then
+    say "building the web app"
+    [ -d "$ROOT/frontend/node_modules" ] || (cd "$ROOT/frontend" && npm ci --no-audit --no-fund --silent)
+    # Always rebuilt: the API serves this folder, and a stale one hides your change.
+    (cd "$ROOT/frontend" && npm run build) >"$STATE/log/web-build.log" 2>&1 || fail "the web build failed:" web-build
+  fi
   (cd "$ROOT/backend" && ALEMBIC_DB_URL="$DATABASE_URL_SYNC" uv run alembic upgrade head) \
     >"$STATE/log/migrate.log" 2>&1 || fail "the migrations failed:" migrate
   (cd "$ROOT/backend" && uv run python scripts/seed_dev.py)

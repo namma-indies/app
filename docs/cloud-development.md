@@ -23,9 +23,10 @@ Frontend tests need none of this: `cd frontend && npx vitest run`.
 ## The app on an iPhone (hosted Mac)
 
 The **iOS simulator** workflow builds the app, starts the same server beside
-it, signs in, opens each main screen, and keeps pictures and a video as the
+it, signs in, opens each main screen, and keeps pictures as the
 `ios-simulator` artifact for 14 days. It runs on every pull request that
-touches the frontend, or by hand from the Actions tab in light or dark mode.
+touches the frontend, or by hand from the Actions tab, in light or dark mode
+and with a video if you want one. Expect it to take about 15 minutes.
 To look at another screen, add it to `frontend/ios/simulator/tour.yaml`.
 
 It is free while this repository is public. The results are public too.

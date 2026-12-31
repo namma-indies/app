@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Builds the iOS app, runs it in a simulator against a local server with
-# made-up data, and leaves pictures and a video in the folder given.
+# made-up data, and leaves pictures in the folder given.
 # macOS with Xcode only; .github/workflows/ios-simulator.yml runs it on a
 # hosted Mac. See docs/cloud-development.md.
 #
-#   frontend/ios/simulator/run.sh OUTPUT_FOLDER [light|dark]
+#   frontend/ios/simulator/run.sh OUTPUT_FOLDER [light|dark] [video]
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 FRONTEND="$(cd "$HERE/../.." && pwd)"
 STACK="$FRONTEND/../scripts/dev-stack.sh"
 mkdir -p "$1"; OUT="$(cd "$1" && pwd)"
-LOOK="${2:-light}"
+LOOK="${2:-light}" VIDEO="${3:-}"
 APP=org.nammaindies.app
 
 # First, because a fresh hosted Mac takes minutes over the first boot.
@@ -30,12 +30,12 @@ npx cap sync ios
 
 # The app and the server have nothing to do with each other until both exist.
 : >"$OUT/server-setup.log"
-"$STACK" up >"$OUT/server-setup.log" 2>&1 &
+DEV_STACK_SKIP_WEB=1 "$STACK" up >"$OUT/server-setup.log" 2>&1 &
 stack=$!
 tail -f "$OUT/server-setup.log" | while read -r line; do echo "$(date +%T) [server] $line"; done &
 xcodebuild build -quiet -workspace ios/App/App.xcworkspace -scheme App -configuration Debug \
   -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
-  -derivedDataPath /tmp/indiedex-xcode CODE_SIGNING_ALLOWED=NO
+  -derivedDataPath /tmp/indiedex-xcode ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
 
 # Bounded, and says what it was doing: a silent wait here cost a whole run once.
 for _ in $(seq 1 300); do kill -0 "$stack" 2>/dev/null || break; sleep 1; done
@@ -60,17 +60,19 @@ xcrun simctl install "$device" /tmp/indiedex-xcode/Build/Products/Debug-iphonesi
 xcrun simctl privacy "$device" grant location "$APP"
 
 finish() {
-  kill -INT "${video:-}" 2>/dev/null && wait "$video" 2>/dev/null
+  if [ -n "${video:-}" ]; then kill -INT "$video"; wait "$video"; fi
   xcrun simctl io "$device" screenshot "$OUT/last-screen.png" >/dev/null 2>&1
   cp /tmp/indiedex-dev/log/api.log "$OUT/server.log"
   cp -R ~/.maestro/tests "$OUT/maestro" 2>/dev/null
 }
 trap finish EXIT
-xcrun simctl io "$device" recordVideo --codec h264 --force "$OUT/tour.mp4" >/dev/null 2>&1 &
-video=$!
+# Off by default: recording slows a hosted Mac down a lot.
+if [ -n "$VIDEO" ]; then
+  xcrun simctl io "$device" recordVideo --codec h264 --force "$OUT/tour.mp4" >/dev/null 2>&1 &
+  video=$!
+fi
 
 cd "$OUT"
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=180000
-maestro --device "$device" test "$HERE/sign-in.yaml"
-"$STACK" adopt
+(for _ in $(seq 1 300); do "$STACK" adopt 2>/dev/null && break; sleep 2; done) &
 maestro --device "$device" test "$HERE/tour.yaml"

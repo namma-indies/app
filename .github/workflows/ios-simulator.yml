@@ -1,7 +1,7 @@
 name: iOS simulator
 
 # Runs the app in an iPhone simulator on a hosted Mac, against a local server
-# with made-up data, and keeps pictures of the main screens and a video. This
+# with made-up data, and keeps pictures of the main screens. This
 # is how someone without a Mac to hand (Claude's cloud threads included) sees
 # what a change looks like on iOS. No signing, no secrets, no live server.
 #
@@ -22,6 +22,10 @@ on:
         type: choice
         options: [light, dark]
         default: light
+      video:
+        description: Record a video too (slower)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -68,7 +72,7 @@ jobs:
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
       - name: Build, run and photograph the app
-        run: frontend/ios/simulator/run.sh "$RUNNER_TEMP/simulator" "${{ inputs.look || 'light' }}"
+        run: frontend/ios/simulator/run.sh "$RUNNER_TEMP/simulator" "${{ inputs.look || 'light' }}" "${{ inputs.video && 'video' || '' }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
