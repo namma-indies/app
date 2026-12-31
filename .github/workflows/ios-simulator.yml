@@ -37,7 +37,7 @@ concurrency:
 jobs:
   tour:
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -71,6 +71,8 @@ jobs:
           echo "8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Stop the Mac indexing the files we make
+        run: sudo mdutil -a -i off
       - name: Build, run and photograph the app
         run: frontend/ios/simulator/run.sh "$RUNNER_TEMP/simulator" "${{ inputs.look || 'light' }}" "${{ inputs.video && 'video' || '' }}"
       - uses: actions/upload-artifact@v4

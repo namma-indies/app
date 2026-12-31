@@ -59,6 +59,16 @@ xcrun simctl addmedia "$device" "$FRONTEND/../backend/tests/fixtures/dogs/lemon_
 xcrun simctl install "$device" /tmp/indiedex-xcode/Build/Products/Debug-iphonesimulator/App.app
 xcrun simctl privacy "$device" grant location "$APP"
 
+# A simulator does a lot of housekeeping after its first boot, and the app
+# crawls until that ends. Open the app once and give the Mac time to settle.
+xcrun simctl launch "$device" "$APP" >/dev/null
+for _ in $(seq 1 24); do
+  load="$(sysctl -n vm.loadavg | awk '{print int($2)}')"
+  echo "$(date +%T) load $load on $(sysctl -n hw.ncpu) processors"
+  [ "$load" -gt $(($(sysctl -n hw.ncpu) * 2)) ] || break
+  sleep 10
+done
+
 finish() {
   status=$?
   if [ -n "${video:-}" ]; then kill -INT "$video"; wait "$video"; fi
