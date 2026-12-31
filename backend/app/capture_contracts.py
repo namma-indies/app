@@ -191,6 +191,12 @@ class CaptureStatus(CaptureReceipt):
     voice_transcripts: list[Transcript] = Field(default_factory=list)
     later_notes: list[LaterNote] = Field(default_factory=list)
     relistening: list[Relistening] = Field(default_factory=list)
+    # The owner's own picture of the upload: its first whole photo (a clip's
+    # first kept frame, once it has been read). It exists from the moment a
+    # photo upload is accepted, so a capture still queued, failed, or found to
+    # hold no animal still has a picture; `instances` only fill in once a
+    # worker has found animals.
+    preview_thumb_url: str | None = None
 
 
 class MultiUpload(WireModel):

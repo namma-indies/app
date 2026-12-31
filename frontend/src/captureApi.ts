@@ -110,6 +110,8 @@ interface WireInstance {
   source_height?: number;
 }
 interface WireCapture extends CaptureSummary {
+  /** The upload's own first photo, there before any animal is found. */
+  preview_thumb_url?: string | null;
   suggestions?: CaptureSuggestion[];
   animal_hints?: AnimalHint[];
   answered_suggestions?: AnsweredCaptureSuggestion[];
@@ -167,10 +169,12 @@ export function postCapture(input: PostSightingInput): Promise<PostCaptureRespon
 export async function getCaptures(signal?: AbortSignal): Promise<{ sightings: CaptureSummary[] }> {
   try {
     const result = await request<{ items: WireCapture[] }>("/captures", { signal });
-    return { sightings: result.items.map(({ instances, groups: _groups, revision: _revision, animal_hints, ...summary }) => {
-      // The first animal's best view when the server named one, else its first box.
+    return { sightings: result.items.map(({ instances, groups: _groups, revision: _revision, animal_hints, preview_thumb_url, ...summary }) => {
+      // The first animal's best view when the server named one, else its first
+      // box, else the upload's own photo: a queued, failed or no-animal upload
+      // has no box, and still has a picture its owner took.
       const face = instances?.find((instance) => instance.instance_id === animal_hints?.[0]?.representative_instance_id) ?? instances?.[0];
-      return { ...summary, thumb_url: face?.source_thumb_url ?? face?.thumb_url };
+      return { ...summary, thumb_url: face?.source_thumb_url ?? face?.thumb_url ?? preview_thumb_url ?? undefined };
     }) };
   } catch (err) {
     // Readers stay available after intake is disabled; old servers have no route.
