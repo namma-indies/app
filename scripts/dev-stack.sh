@@ -17,11 +17,15 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STATE=/tmp/indiedex-dev
 PG_PORT=5433 S3_PORT=9010 API_PORT=8400 PORT=8443
 ORIGIN="https://localhost:$PORT"
-# Same commit CI builds; public MinIO images are no longer available.
-MINIO_COMMIT=9e49d5e7a648f00e26f2246f4dc28e6b07f8c84a
-PGVECTOR_VERSION=0.8.6   # Ubuntu's own package is too old for halfvec
+# Postgres, PostGIS, pgvector and MinIO come prebuilt from conda-forge, the one
+# source that has all four for Linux and macOS (Homebrew's PostGIS alone takes
+# over ten minutes on a hosted Mac). MinIO is the release CI builds. Postgres
+# is 18 because conda-forge has no PostGIS for 16 on a Mac; production and CI
+# are on 16, so CI stays the judge of anything version-specific.
+SERVICES=("postgresql=18" postgis pgvector "minio-server=2025.10.15*")
+MICROMAMBA=2.10.0-1
 
-mkdir -p /tmp/indiedex-dev/bin /tmp/indiedex-dev/log /tmp/indiedex-dev/pgvector-src
+mkdir -p /tmp/indiedex-dev/log
 
 export DATABASE_URL="postgresql://postgres@127.0.0.1:$PG_PORT/indiedex_dev"
 export DATABASE_URL_SYNC="postgresql+psycopg://postgres@127.0.0.1:$PG_PORT/indiedex_dev"
@@ -32,40 +36,27 @@ export S3_ENDPOINT="http://127.0.0.1:$S3_PORT"
 say() { printf '==> %s\n' "$*"; }
 fail() { echo "$1" >&2; tail -30 "$STATE/log/$2.log" >&2; exit 1; }
 
-pg_bin() {
-  if [ "$(uname)" = Darwin ]; then echo "$(brew --prefix postgresql@17)/bin"
-  else echo /usr/lib/postgresql/16/bin; fi
-}
-
 # Postgres refuses to run as root, which is what a cloud container is.
 as_pg() { if [ "$(id -u)" = 0 ]; then su postgres -s /bin/bash -c "$(printf '%q ' "$@")"; else "$@"; fi; }
 
-install_postgres() {
-  if [ "$(uname)" = Darwin ]; then
-    brew list postgresql@17 postgis pgvector >/dev/null 2>&1 && return
-    say "installing Postgres 17, PostGIS and pgvector"
-    HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 \
-      brew install --quiet postgresql@17 postgis pgvector
-    return
-  fi
-  local ext=/usr/share/postgresql/16/extension sudo=""
-  [ "$(id -u)" = 0 ] || sudo=sudo
-  if [ ! -f "$ext/postgis.control" ] || [ ! -x "$(pg_bin)/initdb" ]; then
-    say "installing Postgres 16 and PostGIS"
-    { $sudo apt-get update -qq && $sudo apt-get install -y -qq --no-install-recommends \
-        postgresql-16 postgresql-16-postgis-3 postgresql-16-postgis-3-scripts; } \
-      >"$STATE/log/apt.log" 2>&1 || fail "could not install Postgres" apt
-  fi
-  if ! grep -qs "default_version = '$PGVECTOR_VERSION'" "$ext/vector.control"; then
-    say "building pgvector $PGVECTOR_VERSION"
-    $sudo apt-get install -y -qq --no-install-recommends postgresql-server-dev-16 make gcc \
-      >"$STATE/log/apt.log" 2>&1 || fail "could not install the Postgres headers" apt
-    curl -fsSL "https://codeload.github.com/pgvector/pgvector/tar.gz/refs/tags/v$PGVECTOR_VERSION" |
-      tar xz -C "$STATE/pgvector-src" --strip-components=1
-    { make -C "$STATE/pgvector-src" -j4 OPTFLAGS="" PG_CONFIG="$(pg_bin)/pg_config" &&
-      $sudo make -C "$STATE/pgvector-src" install PG_CONFIG="$(pg_bin)/pg_config"; } \
-      >"$STATE/log/pgvector.log" 2>&1 || fail "could not build pgvector" pgvector
-  fi
+install_services() {
+  if [ -f "$STATE/env/.complete" ]; then return; fi
+  say "installing Postgres and MinIO"
+  local platform sum
+  case "$(uname)-$(uname -m)" in
+    Linux-x86_64) platform=linux-64 sum=73ffc9f5294c552c6abf3c647a014e3076a19e6dccd01286302e923a1cba9d1d ;;
+    Darwin-arm64) platform=osx-arm64 sum=488515013ecdeb3756bb81439a58d612866abecd0b3f3bbbc69de5e31a04efff ;;
+    *) echo "no prebuilt services for $(uname) $(uname -m); use docker-compose.dev.yml" >&2; exit 1 ;;
+  esac
+  curl -fsSL -o "$STATE/micromamba" \
+    "https://github.com/mamba-org/micromamba-releases/releases/download/$MICROMAMBA/micromamba-$platform"
+  python3 -c 'import hashlib, sys; sys.exit(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest() != sys.argv[2])' \
+    "$STATE/micromamba" "$sum" || { echo "micromamba is not the file we expect" >&2; exit 1; }
+  chmod +x "$STATE/micromamba"
+  MAMBA_ROOT_PREFIX="$STATE/mamba" "$STATE/micromamba" create -y -q -p "$STATE/env" \
+    --override-channels -c conda-forge "${SERVICES[@]}" >"$STATE/log/install.log" 2>&1 ||
+    fail "could not install Postgres and MinIO" install
+  touch "$STATE/env/.complete"
 }
 
 running() { [ -s "$STATE/$1.pid" ] && kill -0 "$(cat "$STATE/$1.pid")" 2>/dev/null; }
@@ -96,14 +87,14 @@ wait_for() { # name, url
 }
 
 start_postgres() {
-  local bin; bin="$(pg_bin)"
-  if [ ! -d "$STATE/pg" ]; then
-    mkdir "$STATE/pg"; touch "$STATE/log/postgres.log"
-    if [ "$(id -u)" = 0 ]; then chown postgres "$STATE/pg" "$STATE/log/postgres.log"; fi
-    as_pg "$bin/initdb" -D "$STATE/pg" -U postgres -A trust -E UTF8 --locale=C >/dev/null
+  local bin="$STATE/env/bin"
+  if [ ! -d "$STATE/pg18" ]; then
+    mkdir "$STATE/pg18"; touch "$STATE/log/postgres.log"
+    if [ "$(id -u)" = 0 ]; then chown postgres "$STATE/pg18" "$STATE/log/postgres.log"; fi
+    as_pg "$bin/initdb" -D "$STATE/pg18" -U postgres -A trust -E UTF8 --locale=C >/dev/null
   fi
-  as_pg "$bin/pg_ctl" -D "$STATE/pg" status >/dev/null ||
-    as_pg "$bin/pg_ctl" -w -D "$STATE/pg" -l "$STATE/log/postgres.log" \
+  as_pg "$bin/pg_ctl" -D "$STATE/pg18" status >/dev/null ||
+    as_pg "$bin/pg_ctl" -w -D "$STATE/pg18" -l "$STATE/log/postgres.log" \
       -o "-p $PG_PORT -c listen_addresses=127.0.0.1 -c unix_socket_directories=" start >/dev/null ||
     fail "Postgres did not start:" postgres
   local q=("$bin/psql" -h 127.0.0.1 -p "$PG_PORT" -U postgres -XAtq -v ON_ERROR_STOP=1)
@@ -112,13 +103,8 @@ start_postgres() {
 }
 
 start_minio() {
-  if [ ! -x "$STATE/bin/minio" ]; then
-    say "building MinIO (about a minute, first time only)"
-    GOBIN="$STATE/bin" go install "github.com/minio/minio@$MINIO_COMMIT" >"$STATE/log/minio-build.log" 2>&1 ||
-      fail "could not build MinIO" minio-build
-  fi
   export MINIO_ROOT_USER=minio MINIO_ROOT_PASSWORD=minio123
-  start minio "$STATE/bin/minio" server "$STATE/s3" --address "127.0.0.1:$S3_PORT"
+  start minio "$STATE/env/bin/minio" server "$STATE/s3" --address "127.0.0.1:$S3_PORT"
   wait_for minio "http://127.0.0.1:$S3_PORT/minio/health/live"
 }
 
@@ -138,7 +124,7 @@ make_cert() {
 }
 
 up() {
-  install_postgres
+  install_services
   say "starting Postgres"
   start_postgres
   start_minio
@@ -167,7 +153,7 @@ up() {
 
 down() {
   stop proxy; stop api; stop minio
-  if [ -d "$STATE/pg" ]; then as_pg "$(pg_bin)/pg_ctl" -D "$STATE/pg" -m fast stop >/dev/null || true; fi
+  if [ -d "$STATE/pg18" ]; then as_pg "$STATE/env/bin/pg_ctl" -D "$STATE/pg18" -m fast stop >/dev/null || true; fi
 }
 
 case "${1:-}" in
@@ -176,9 +162,9 @@ case "${1:-}" in
   adopt) cd "$ROOT/backend" && exec uv run python scripts/seed_dev.py --adopt ;;  # used by the simulator run
   test)
     shift
-    install_postgres; start_postgres; start_minio
+    install_services; start_postgres; start_minio
     cd "$ROOT/backend" && S3_PUBLIC_ENDPOINT="" exec uv run pytest -q -rs -n auto "$@" ;;
   down) down ;;
-  reset) down; rm -rf /tmp/indiedex-dev/pg /tmp/indiedex-dev/s3 ;;
+  reset) down; rm -rf /tmp/indiedex-dev/pg18 /tmp/indiedex-dev/s3 ;;
   *) sed -n '2,12s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

@@ -58,8 +58,8 @@ jobs:
       - uses: astral-sh/setup-uv@v3
       - uses: actions/cache@v4
         with:
-          path: /tmp/indiedex-dev/bin
-          key: dev-minio-${{ runner.os }}-${{ hashFiles('scripts/dev-stack.sh') }}
+          path: /tmp/indiedex-dev/env
+          key: dev-services-${{ runner.os }}-${{ hashFiles('scripts/dev-stack.sh') }}
       - name: Install Maestro
         # Taps through the app. Pinned, and checked against the hash of the release.
         run: |

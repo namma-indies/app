@@ -60,6 +60,7 @@ finish() {
   kill -INT "${video:-}" 2>/dev/null && wait "$video" 2>/dev/null
   xcrun simctl io "$device" screenshot "$OUT/last-screen.png" >/dev/null 2>&1
   cp /tmp/indiedex-dev/log/api.log "$OUT/server.log"
+  cp -R ~/.maestro/tests "$OUT/maestro" 2>/dev/null
 }
 trap finish EXIT
 xcrun simctl io "$device" recordVideo --codec h264 --force "$OUT/tour.mp4" >/dev/null 2>&1 &

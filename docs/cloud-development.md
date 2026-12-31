@@ -13,8 +13,8 @@ scripts/dev-stack.sh reset    # delete the made-up data; the next `up` makes it 
 NODE_PATH="$(npm root -g)" node scripts/dev-shots.cjs [folder] [--dark]   # pictures of the main screens
 ```
 
-`up` installs what is missing. The first run in a new container spends about a
-minute building the photo store; later runs take about ten seconds. Run it
+`up` installs what is missing. The first run in a new container takes about a
+minute; later runs take about ten seconds. Run it
 again after any change: it rebuilds the web app and restarts the API. Logs are
 in `/tmp/indiedex-dev/log`.
 
@@ -50,4 +50,6 @@ locations, and simulator results are public.
 - **The map's background** in a container whose network blocks
   `basemaps.cartocdn.com`. Pins and everything else still work, and the hosted
   Mac shows the full map.
+- **Postgres 16.** This runs Postgres 18, because the prebuilt PostGIS for a Mac
+  needs it. Production and CI are on 16.
 - **Speed.** Nothing here says how fast the live server is.
