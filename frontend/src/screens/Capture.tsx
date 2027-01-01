@@ -26,6 +26,7 @@ import {
   type ImportOrigin,
 } from "../capture/importOrigin";
 import { howToEnableCameraLocation, locate } from "../capture/geolocate";
+import OldPhotos from "../oldPhotos/OldPhotos";
 import LocationPicker, { type PickedPlace } from "../components/LocationPicker";
 import VoiceNote, { canRecordVoice, voiceNotesEnabled } from "../components/VoiceNote";
 import NoteLanguagePicker, { useNoteLanguage } from "../components/NoteLanguagePicker";
@@ -664,6 +665,7 @@ export default function Capture() {
             or add a photo or clip from your gallery
           </button>
           <p className="hint">Choose one photo or a short MP4, MOV or WebM clip (up to 100 MiB).</p>
+          <OldPhotos />
         </div>
       ) : (
         <>

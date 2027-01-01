@@ -40,10 +40,11 @@ cell centre, which needs area data that does not exist yet, plus the other two
 dials -- delaying recent sightings, and withholding identifying markings.
 """
 
+import asyncio
 import json
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.aggregates import countable_sighting, owner_active, screened, visible_to
 from app.auth.deps import require_observer
@@ -52,10 +53,12 @@ from app.deps import get_conn, get_storage
 from app.embed import EMBED_DIM, MODEL_NAME
 from app.names import suggested_names
 from app.reid_recipe import ACTIVE_RECIPE
+from app.name_privacy import shown_name
 from app.photos import thumb_key
 from app.place_labels import labels_for
 from app.precision import resolve_precision
 from app.storage.s3 import S3Storage
+from app.x_client import prepare_image
 
 router = APIRouter()
 
@@ -263,7 +266,7 @@ async def get_dog(
         raise HTTPException(404, "no such animal")
     rows = await conn.fetch(
         f"""
-        SELECT s.id, s.captured_at, s.observer_id, o.display_name,
+        SELECT s.id, s.captured_at, s.observer_id, {shown_name('o')} AS display_name,
                ST_Y(s.geog::geometry) AS lat, ST_X(s.geog::geometry) AS lng,
                (SELECT p.s3_key FROM photos p WHERE p.sighting_id = s.id
                  ORDER BY (p.id IS NOT DISTINCT FROM s.cover_photo_id) DESC, p.created_at, p.id
@@ -298,6 +301,39 @@ async def get_dog(
     return {**cards[0], "sightings": sightings, "can_remove_names": bool(moderator)}
 
 
+@router.get("/dogs/{individual_id}/share-photo/{sighting_id}")
+async def get_share_photo(
+    individual_id: UUID,
+    sighting_id: UUID,
+    observer_id: UUID = Depends(require_observer),
+    conn=Depends(get_conn),
+    storage: S3Storage = Depends(get_storage),
+):
+    """The photograph for a picture someone sends to people outside the app.
+
+    Your own photograph only: nobody else here has agreed to theirs leaving
+    it (issues #92, #93). The same sighting rules as the page, so a sighting
+    under review or held by screening cannot be sent on either.
+
+    Served from here rather than as a signed store URL because the card is
+    drawn on a canvas, which a picture from another origin would lock. Pixels
+    only, like a post to X: re-encoding drops any metadata.
+    """
+    key = await conn.fetchval(
+        f"""
+        SELECT p.s3_key FROM sightings s
+        JOIN photos p ON p.sighting_id = s.id
+        WHERE s.id = $1 AND s.individual_id = $2 AND s.observer_id = $3 AND {countable_sighting()}
+        ORDER BY (p.id IS NOT DISTINCT FROM s.cover_photo_id) DESC, p.created_at, p.id
+        LIMIT 1
+        """,
+        sighting_id, individual_id, observer_id)
+    if key is None:
+        raise HTTPException(404, "no such photograph of yours")
+    jpeg = await asyncio.to_thread(prepare_image, await storage.get(key))
+    return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
+
+
 async def _cards(conn, storage: S3Storage, observer_id: UUID, *, only: UUID | None = None) -> list[dict]:
     """The dog cards this viewer may see, newest sighting first; or just the
     one animal `only`, when a page asks for it."""
@@ -319,8 +355,9 @@ async def _cards(conn, storage: S3Storage, observer_id: UUID, *, only: UUID | No
             -- Who logged it, excluding the viewer. `/map` names the observer on
             -- every sighting that is not your own, so a dog card that only ever
             -- said "4 PEOPLE" would be strictly less informative than tapping
-            -- any one of that dog's pins. Same rule, same phrasing.
-            array_remove(array_agg(DISTINCT o.display_name)
+            -- any one of that dog's pins. Same rule, same phrasing. Someone who
+            -- hides their name is in `observer_count` and not in here.
+            array_remove(array_agg(DISTINCT {shown_name('o')})
                          FILTER (WHERE s.observer_id <> $1), NULL) AS observers
         FROM individuals i
         JOIN sightings s ON s.individual_id = i.id

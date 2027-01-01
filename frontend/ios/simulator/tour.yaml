@@ -77,3 +77,27 @@ appId: org.nammaindies.app
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 06-admin
+# Last, because the phone's own share sheet covers the app.
+- tapOn: "📖 INDIEDEX"
+- extendedWaitUntil:
+    visible: "DOGS"
+    timeout: 180000
+- tapOn: "DOGS"
+- extendedWaitUntil:
+    visible: "Kaju: open their page"
+    timeout: 180000
+- tapOn: "Kaju: open their page"
+- scrollUntilVisible:
+    element: "SHARE THIS DOG"
+    timeout: 180000
+    centerElement: true
+- tapOn: "SHARE THIS DOG"
+- extendedWaitUntil:
+    visible: "The picture of Kaju that will be sent"
+    timeout: 180000
+- takeScreenshot: 07-share-card
+- tapOn: "SHARE"
+- extendedWaitUntil:
+    visible: ".*(Copy|Save Image|Save to Files).*"
+    timeout: 180000
+- takeScreenshot: 08-share-sheet

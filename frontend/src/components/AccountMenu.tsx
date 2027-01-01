@@ -10,10 +10,12 @@ import LegalLinks from "./LegalLinks";
  * labelled MENU in the corner of every screen is where people look for them.
  */
 export default function AccountMenu({
+  onName,
   onBlocked,
   onDeleteAccount,
   onSignOut,
 }: {
+  onName: () => void;
   onBlocked: () => void;
   onDeleteAccount: () => void;
   onSignOut: () => void;
@@ -30,6 +32,7 @@ export default function AccountMenu({
         <div className="viewer-overlay" onClick={() => setOpen(false)}>
           <div className="report-sheet account-menu" role="dialog" aria-label="Menu" onClick={(e) => e.stopPropagation()}>
             <div className="account-menu-actions">
+              <button className="link-btn" onClick={then(onName)}>Hide my name</button>
               <button className="link-btn" onClick={then(onBlocked)}>Blocked people</button>
               <button className="link-btn" onClick={then(onDeleteAccount)}>Delete account</button>
               <button

@@ -29,6 +29,7 @@ import unicodedata
 from uuid import UUID
 
 from app.aggregates import countable_sighting, visible_to
+from app.name_privacy import shown_name
 
 # Open suggestions one person may have on one animal: a dog with two or three
 # names is ordinary, a list of ten from one person is noise.
@@ -45,7 +46,7 @@ async def suggested_names(conn, ids: list[UUID], viewer: UUID) -> dict[UUID, lis
         return {}
     rows = await conn.fetch(
         f"""
-        SELECT n.individual_id, n.name, n.proposed_by, o.display_name, i.name AS settled
+        SELECT n.individual_id, n.name, n.proposed_by, {shown_name()} AS shown, i.name AS settled
         FROM individual_names n
         JOIN individuals i ON i.id = n.individual_id
         JOIN observers o ON o.id = n.proposed_by
@@ -70,8 +71,8 @@ async def suggested_names(conn, ids: list[UUID], viewer: UUID) -> dict[UUID, lis
         entry["people"].add(r["proposed_by"])
         if r["proposed_by"] == viewer:
             entry["mine"] = True
-        elif r["display_name"]:
-            entry["by"].append(r["display_name"])
+        elif r["shown"]:
+            entry["by"].append(r["shown"])
     return {iid: [{**e, "people": len(e["people"])} for e in names.values()] for iid, names in found.items()}
 
 

@@ -98,6 +98,7 @@ hash is of the stored WebP, not the upload, so it can be backfilled — the
 |---|---|
 | `POST /sighting` | a capture: photo(s) or a clip, plus where and when |
 | `POST /photo/metadata` | camera-roll preflight — what does this file say about itself? Takes only the first 128KB |
+| `POST /imports/known` | which of these old photos have I already added? (bulk add, `frontend/src/oldPhotos`; its uploads carry `?source=import` and a smaller allowance) |
 | `GET /dex` | **my** sightings, with full-resolution originals for the gallery |
 | `GET /map` | the **cohort's** sightings as pins, thumbnails only, optional `bbox` |
 | `GET /dogs` | identified individuals, one card each, with ranked look-alikes |

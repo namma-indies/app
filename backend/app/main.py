@@ -17,6 +17,7 @@ from app.deps import get_storage
 from app.logprivacy import PlaceSearchAccessFilter
 from app.static import FrontendStaticFiles
 from app.routes.auth import router as auth_router
+from app.routes.imports import router as imports_router
 from app.routes.health import router as health_router
 from app.operational_errors import ErrorCaptureMiddleware, errors, flush_loop
 from app.routes.store_review import router as store_review_router
@@ -45,6 +46,7 @@ from app.routes.social import router as social_router
 from app.routes.voice_notes import router as voice_notes_router
 from app.describe import router as describe_router
 from app.note_language import router as note_language_router
+from app.name_privacy import router as name_privacy_router
 from app.capture_jobs import router as capture_jobs_router
 from app.transcription_jobs import router as transcription_jobs_router
 from app.suggestions import (consumer as suggestion_consumer, router as suggestions_router,
@@ -179,6 +181,7 @@ app.include_router(moderation_router)
 app.include_router(grievances_router)
 app.include_router(screening_router)
 app.include_router(photo_metadata_router)
+app.include_router(imports_router)
 app.include_router(media_jobs_router)
 app.include_router(capture_router)
 app.include_router(social_router)
@@ -189,6 +192,7 @@ app.include_router(suggestion_jobs_router)
 app.include_router(voice_notes_router)
 app.include_router(describe_router)
 app.include_router(note_language_router)
+app.include_router(name_privacy_router)
 
 
 @app.get("/.well-known/apple-app-site-association")

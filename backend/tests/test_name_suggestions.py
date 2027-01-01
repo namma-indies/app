@@ -149,3 +149,14 @@ async def test_a_settled_name_is_not_also_a_suggestion(authed_client):
     await _suggest(client, iid, "Bruno")
     assert [n["name"] for n in await _shown(client, iid)] == ["Bruno"]
     assert (await client.get(f"/dogs/{iid}")).json()["name"] == "Kaju"
+
+
+@pytest.mark.asyncio
+async def test_someone_who_hides_their_name_is_counted_and_not_named(authed_client):
+    client, me = authed_client
+    iid, priya, _ = await _shared_dog(client, me)
+    _as(client, priya)
+    await _suggest(client, iid, "Kalu")
+    await client.put("/me/name-hidden", json={"hidden": True})
+    _as(client, me)
+    assert await _shown(client, iid) == [{"name": "Kalu", "mine": False, "people": 1, "by": []}]

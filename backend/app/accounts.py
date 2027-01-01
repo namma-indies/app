@@ -97,6 +97,7 @@ OBSERVER_COLUMNS: dict[str, str] = {
     # record of the person using the app, so it goes with them.
     "recognitions_seen_at": "emptied",
     "social_consent": "false",
+    "name_hidden": "false",  # there is no name left to hide
     # A ban is kept on the tombstone; the address it was for lives on only as
     # a keyed hash in banned_emails (#180).
     "banned_at": "kept",
@@ -254,7 +255,7 @@ async def _finish(pool, storage, observer_id: UUID) -> list[str]:
                      AND lower(btrim(display_name)) = lower(btrim($1))""", email)
         emptied = ", ".join(f"{c} = NULL" for c, how in OBSERVER_COLUMNS.items() if how == "emptied")
         await conn.execute(
-            f"UPDATE observers SET {emptied}, social_consent = false, deleted_at = now(), updated_at = now() "
+            f"UPDATE observers SET {emptied}, social_consent = false, name_hidden = false, deleted_at = now(), updated_at = now() "
             "WHERE id = $1", observer_id)
         await conn.execute(
             """UPDATE account_deletions SET status='done', completed_at=now(), lease_until=NULL, last_error=NULL

@@ -226,6 +226,20 @@ export const NO_METADATA: PhotoMetadata = {
  * backend/app/routes/photo_metadata.py. */
 export const EXIF_HEAD_BYTES = 131_072;
 
+/** The same question as readPhotoMetadata, but it throws when it could not be
+ * asked. "The file says nothing" and "there was no signal" need different
+ * handling when a hundred photos are read at once. */
+export async function fetchPhotoMetadata(file: Blob): Promise<PhotoMetadata> {
+  const form = new FormData();
+  form.append("head", file.slice(0, EXIF_HEAD_BYTES), "head.jpg");
+  const res = await fetch(`${API_BASE}/photo/metadata`, {
+    method: "POST",
+    credentials: "include",
+    body: form,
+  });
+  return handle<PhotoMetadata>(res);
+}
+
 /** Ask the server what a camera-roll photo already knows about itself.
  *
  * Resolves to NO_METADATA rather than rejecting when the call fails: the
@@ -235,24 +249,11 @@ export const EXIF_HEAD_BYTES = 131_072;
  * the user picks photos into a void.
  */
 export async function readPhotoMetadata(file: Blob): Promise<PhotoMetadata> {
-  const form = new FormData();
-  form.append("head", file.slice(0, EXIF_HEAD_BYTES), "head.jpg");
-  let res: Response;
   try {
-    res = await fetch(`${API_BASE}/photo/metadata`, {
-      method: "POST",
-      credentials: "include",
-      body: form,
-    });
-  } catch {
-    return NO_METADATA;
-  }
-  if (res.status === 401) throw new UnauthorizedError();
-  if (res.status === 428) throw responseError(res);
-  if (!res.ok) return NO_METADATA;
-  try {
-    return (await res.json()) as PhotoMetadata;
-  } catch {
+    return await fetchPhotoMetadata(file);
+  } catch (err) {
+    if (err instanceof UnauthorizedError) throw err;
+    if (err instanceof HttpError && err.status === 428) throw err;
     return NO_METADATA;
   }
 }
@@ -645,6 +646,18 @@ export async function changeNames(
   return (await handleWithDetail<{ names: SuggestedName[] }>(await sendJson(path, "POST", { name }))).names;
 }
 
+/** Your own photograph of this animal, full size and without metadata, to put
+ * on a picture you send. 404 for anyone else's. */
+export async function getSharePhoto(dogId: string, sightingId: string): Promise<Blob> {
+  const res = await fetch(
+    `${API_BASE}/dogs/${encodeURIComponent(dogId)}/share-photo/${encodeURIComponent(sightingId)}`,
+    { credentials: "include" },
+  );
+  if (res.status === 401) throw new UnauthorizedError();
+  if (!res.ok) throw responseError(res);
+  return res.blob();
+}
+
 export async function getDogs(): Promise<DogsResponse> {
   const res = await fetch(`${API_BASE}/dogs`, { credentials: "include" });
   return handle<DogsResponse>(res);
@@ -790,6 +803,8 @@ export async function markRecognisedSeen(recognisedAt: string): Promise<void> {
 export interface Me {
   id: string;
   display_name: string | null;
+  /** They keep their name from other people; absent on an older server. */
+  name_hidden?: boolean;
   is_moderator: boolean;
   multi_animal_enabled?: boolean;
   /** The language they speak their notes in (#167); null until asked and answered. */
@@ -815,6 +830,11 @@ export async function setNoteLanguage(language: NoteLanguage): Promise<{ note_la
     body: JSON.stringify({ language }),
   });
   return handle(res);
+}
+
+/** Keep your name off what other people see, or show it again. */
+export async function setNameHidden(hidden: boolean): Promise<{ name_hidden: boolean }> {
+  return handle(await sendJson("/me/name-hidden", "PUT", { hidden }));
 }
 
 /** Used only to decide whether to render the moderation tab. Every moderation

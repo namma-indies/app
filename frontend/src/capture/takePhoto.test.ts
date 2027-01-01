@@ -22,6 +22,7 @@ vi.mock("@capacitor/camera", () => ({
 
 import {
   chooseFromGalleryIfNative,
+  choosePhotosIfNative,
   recordVideoIfNative,
   shutterIsFilePicker,
   takePhotoIfNative,
@@ -106,6 +107,26 @@ describe("takePhotoIfNative", () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network error")));
 
     await expect(takePhotoIfNative()).rejects.toThrow("network error");
+  });
+});
+
+describe("choosePhotosIfNative", () => {
+  it("is null on web, and empty when the picker is dismissed", async () => {
+    isNativePlatform.mockReturnValue(false);
+    expect(await choosePhotosIfNative(150)).toBeNull();
+    isNativePlatform.mockReturnValue(true);
+    chooseFromGallery.mockRejectedValue(new Error("User cancelled photos app"));
+    expect(await choosePhotosIfNative(150)).toEqual([]);
+  });
+
+  it("offers many photos but reads each only when asked", async () => {
+    isNativePlatform.mockReturnValue(true);
+    chooseFromGallery.mockResolvedValue({ results: [{ webPath: "capacitor://a" }, { webPath: "capacitor://b" }] });
+    const sources = (await choosePhotosIfNative(150))!;
+    expect(chooseFromGallery).toHaveBeenCalledWith(expect.objectContaining({ allowMultipleSelection: true, limit: 150, quality: 100 }));
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await sources[1]()).toBeInstanceOf(File);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith("capacitor://b");
   });
 });
 

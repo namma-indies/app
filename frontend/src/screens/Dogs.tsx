@@ -40,10 +40,16 @@ function seenLine(d: Dog): string {
  * Same phrasing as the popup's "logged by X" so the two read as one system.
  * Names are typed by observers at /join; React escapes them on render, which
  * is why this returns a string rather than building markup. */
-function byLine(d: Dog): string {
-  if (d.observers.length === 0) return "";
-  if (d.observers.length <= 3) return `logged by ${d.observers.join(", ")}`;
-  return `logged by ${d.observers.slice(0, 3).join(", ")} +${d.observers.length - 3} more`;
+export function byLine(d: Dog): string {
+  const named = d.observers.slice(0, 3);
+  // Everyone else who logged it, less the names shown. Counted rather than
+  // taken from the list: someone who hides their name is only in the count.
+  const others = Math.max(d.observer_count - (d.seen_by_me ? 1 : 0), d.observers.length);
+  const more = others - named.length;
+  if (named.length === 0) {
+    return more <= 0 ? "" : more === 1 ? "logged by someone else" : `logged by ${more} other people`;
+  }
+  return `logged by ${named.join(", ")}${more > 0 ? ` +${more} more` : ""}`;
 }
 
 export function whereLine(d: Dog): string {
