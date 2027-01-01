@@ -35,6 +35,7 @@ from app.aggregates import countable_sighting, visible_to
 from app.auth.deps import require_observer
 from app.config import settings
 from app.deps import get_conn, get_storage
+from app.name_privacy import SOMEONE, shown_name
 from app.photos import thumb_key
 from app.precision import Located, cell_cover, resolve_precision
 from app.storage.s3 import S3Storage
@@ -108,7 +109,7 @@ async def get_map(
             s.capture_id,
             s.species,
             s.observer_id,
-            o.display_name AS observer,
+            {shown_name('o')} AS observer,
             p.s3_key
         FROM sightings s
         JOIN observers o ON o.id = s.observer_id
@@ -216,7 +217,8 @@ async def get_map(
                 "processing_state": row["processing_state"],
                 "capture_id": str(row["capture_id"]) if row["capture_id"] else None,
                 "species": row["species"],
-                "observer": row["observer"],
+                # Never empty: see SOMEONE.
+                "observer": row["observer"] or SOMEONE,
                 "mine": mine,
                 "photos": [{"thumb_url": thumb_url}] if thumb_url else [],
             }

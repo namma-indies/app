@@ -25,6 +25,7 @@ from app.aggregates import countable_sighting, visible_to
 from app.auth.deps import require_observer
 from app.deps import get_conn
 from app.ids import uuid7
+from app.name_privacy import SOMEONE, shown_name
 from app.ratelimit import block_limit, check
 
 logger = logging.getLogger(__name__)
@@ -69,12 +70,13 @@ async def block(sighting_id: UUID, observer_id: UUID = Depends(require_observer)
 
 @router.get("/blocks")
 async def list_blocks(observer_id: UUID = Depends(require_observer), conn=Depends(get_conn)):
-    """The people you have blocked, newest first, to unblock."""
+    """The people you have blocked, newest first, to unblock. Someone who hides
+    their name is not named here either, or blocking would be a way to learn it."""
     rows = await conn.fetch(
-        """SELECT b.id, o.display_name, b.created_at FROM observer_blocks b
+        f"""SELECT b.id, {shown_name('o')} AS display_name, b.created_at FROM observer_blocks b
            JOIN observers o ON o.id = b.blocked_id
            WHERE b.blocker_id = $1 ORDER BY b.created_at DESC, b.id""", observer_id)
-    return {"blocks": [{"id": str(r["id"]), "name": r["display_name"] or "someone",
+    return {"blocks": [{"id": str(r["id"]), "name": r["display_name"] or SOMEONE,
                         "created_at": r["created_at"].isoformat()} for r in rows]}
 
 

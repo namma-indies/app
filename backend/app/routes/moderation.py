@@ -63,7 +63,7 @@ async def me(observer_id: UUID = Depends(require_observer), conn=Depends(get_con
     endpoint checks the tier itself, because a client-side flag is a suggestion.
     """
     row = await conn.fetchrow(
-        "SELECT display_name, trust_tier, store_reviewer, social_consent, x_handle, note_language FROM observers WHERE id = $1",
+        "SELECT display_name, trust_tier, store_reviewer, social_consent, x_handle, note_language, name_hidden FROM observers WHERE id = $1",
         observer_id,
     )
     if row is None:
@@ -71,10 +71,13 @@ async def me(observer_id: UUID = Depends(require_observer), conn=Depends(get_con
     return {
         "id": str(observer_id),
         "display_name": row["display_name"],
+        # Their own choice to keep it from other people (app/name_privacy.py).
+        "name_hidden": row["name_hidden"],
         "is_moderator": row["trust_tier"] == "moderator" and not row["store_reviewer"],
         # Whether to offer "share with the Namma Indies team" at all: only to
-        # someone who has agreed to be posted and has a handle to be credited.
-        "can_share_socially": bool(row["social_consent"] and row["x_handle"]),
+        # someone who has agreed to be posted, has a handle to be credited, and
+        # is not hiding their name.
+        "can_share_socially": bool(row["social_consent"] and row["x_handle"] and not row["name_hidden"]),
         "multi_animal_enabled": settings.multi_animal_enabled and settings.media_jobs_enabled,
         # Whether "Add voice note" can work now (#156): only with a worker
         # transcribing, and how many a sighting can take.
