@@ -52,6 +52,8 @@ def _postable_photos_sql() -> str:
           AND s.shared_with_team_at IS NOT NULL
           AND o.social_consent
           AND o.x_handle IS NOT NULL
+          -- A post credits them by handle in public (app/name_privacy.py).
+          AND NOT o.name_hidden
           -- Not while its observer's account is being deleted (#179), nor
           -- once a moderator has banned them (#180), whoever logged it.
           AND o.deletion_requested_at IS NULL AND o.deleted_at IS NULL
@@ -72,7 +74,7 @@ def _postable_photos_sql() -> str:
 """
 
 
-_CAN_SHARE = "SELECT social_consent AND x_handle IS NOT NULL FROM observers WHERE id = $1"
+_CAN_SHARE = "SELECT social_consent AND x_handle IS NOT NULL AND NOT name_hidden FROM observers WHERE id = $1"
 
 
 async def can_share(conn, observer_id: UUID) -> bool:

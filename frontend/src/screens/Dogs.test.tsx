@@ -14,7 +14,7 @@ vi.mock("../api", async (importOriginal) => ({
 }));
 
 import { getDog, getDogs, getProposals, UnauthorizedError, type Dog, type DogPage, type DogsResponse, type Proposal } from "../api";
-import Dogs from "./Dogs";
+import Dogs, { byLine } from "./Dogs";
 
 // See the note in Explore.test.tsx: no shared beforeEach resetting the mock.
 afterEach(cleanup);
@@ -185,6 +185,13 @@ describe("Dogs", () => {
     render(<Dogs onUnauthorized={() => {}} />);
     await waitFor(() =>
       expect(screen.getByText(/logged by Priya, Aswin/)).toBeInTheDocument());
+  });
+
+  it("counts people who hide their name without naming them", () => {
+    expect(byLine(dog({ observer_count: 3, observers: ["Priya"] }))).toBe("logged by Priya +1 more");
+    expect(byLine(dog({ observer_count: 2, observers: [] }))).toBe("logged by someone else");
+    expect(byLine(dog({ observer_count: 2, observers: [], seen_by_me: false }))).toBe("logged by 2 other people");
+    expect(byLine(dog({ observer_count: 5, observers: ["A", "B", "C", "D"] }))).toBe("logged by A, B, C +1 more");
   });
 
   it("does not name you to yourself", async () => {

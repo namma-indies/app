@@ -8,7 +8,7 @@ import AccountMenu from "./AccountMenu";
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 function open() {
-  const handlers = { onBlocked: vi.fn(), onDeleteAccount: vi.fn(), onSignOut: vi.fn() };
+  const handlers = { onName: vi.fn(), onBlocked: vi.fn(), onDeleteAccount: vi.fn(), onSignOut: vi.fn() };
   render(<AccountMenu {...handlers} />);
   return handlers;
 }
@@ -25,7 +25,7 @@ it("holds every policy, blocking, deletion and sign-out", async () => {
   for (const name of ["Terms of Service", "Community Guidelines", "Privacy Policy", "Grievances", "Support"]) {
     expect(screen.getByRole("link", { name })).toBeInTheDocument();
   }
-  for (const name of ["Blocked people", "Delete account", "Sign out"]) {
+  for (const name of ["Hide my name", "Blocked people", "Delete account", "Sign out"]) {
     expect(screen.getByRole("button", { name })).toBeInTheDocument();
   }
 });

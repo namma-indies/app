@@ -44,6 +44,7 @@ from app.routes.social import router as social_router
 from app.routes.voice_notes import router as voice_notes_router
 from app.describe import router as describe_router
 from app.note_language import router as note_language_router
+from app.name_privacy import router as name_privacy_router
 from app.capture_jobs import router as capture_jobs_router
 from app.transcription_jobs import router as transcription_jobs_router
 from app.suggestions import (consumer as suggestion_consumer, router as suggestions_router,
@@ -187,6 +188,7 @@ app.include_router(suggestion_jobs_router)
 app.include_router(voice_notes_router)
 app.include_router(describe_router)
 app.include_router(note_language_router)
+app.include_router(name_privacy_router)
 
 
 @app.get("/.well-known/apple-app-site-association")

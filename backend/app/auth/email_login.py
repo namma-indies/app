@@ -117,6 +117,13 @@ async def absorb_passcode_observers(
                 ids,
             )
         await _carry_blocks(conn, target, ids)
+        # Hidden on either stays hidden: signing in must not put a name on
+        # sightings whose person had taken it off (app/name_privacy.py).
+        await conn.execute(
+            """UPDATE observers SET name_hidden = true, updated_at = now()
+               WHERE id = $1 AND NOT name_hidden
+                 AND EXISTS (SELECT 1 FROM observers WHERE id = ANY($2::uuid[]) AND name_hidden)""",
+            target, ids)
         # A typed name is not proof of consent by the verified account owner.
         await conn.execute("DELETE FROM account_consents WHERE observer_id = ANY($1::uuid[])", ids)
         # Retire rather than delete: the row is evidence of how the data arrived,
