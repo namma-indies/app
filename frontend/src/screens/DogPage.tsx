@@ -32,6 +32,7 @@ function whenOf(s: DogPageSighting): string {
 export default function DogPage({
   id,
   onBack,
+  backLabel = "All dogs",
   onOpen,
   onUnauthorized,
   faces,
@@ -40,6 +41,8 @@ export default function DogPage({
   /** A face for each animal the list has loaded, for the company row. */
   faces?: Map<string, string | undefined>;
   onBack: () => void;
+  /** Where `onBack` goes, when that is not the list in DOGS. */
+  backLabel?: string;
   /** Open another animal's page (a companion). */
   onOpen: (id: string) => void;
   onUnauthorized: () => void;
@@ -65,7 +68,7 @@ export default function DogPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  const back = <button className="link-btn review-back" onClick={onBack}>← All dogs</button>;
+  const back = <button className="link-btn review-back" onClick={onBack}>← {backLabel}</button>;
   if (failed === "missing") return <div className="empty-state">{back}THIS ANIMAL ISN'T IN YOUR GUIDE</div>;
   if (failed) return <div className="empty-state">{back}COULDN'T LOAD THEM — TRY AGAIN</div>;
   if (page === null) return <div className="empty-state">OPENING THE ENTRY…</div>;

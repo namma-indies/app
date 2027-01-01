@@ -201,6 +201,28 @@ export async function getMap(signal?: AbortSignal): Promise<MapResponse> {
   return handle<MapResponse>(res);
 }
 
+/** A sighting nobody has matched to an animal yet. Someone else's carries the
+ * day and its grid cell, never a time or an exact place. */
+export interface UnmatchedSighting {
+  mine: boolean;
+  observer: string | null;
+  day: string;
+  species: "dog" | "cat" | null;
+  thumb_url: string | null;
+  lat: number;
+  lng: number;
+  precision: Precision;
+  cell_m: number | null;
+  place: string | null;
+}
+
+/** All of them the viewer may see. What is near is decided on the device, so
+ * the request never says where the person is. */
+export async function getUnmatched(): Promise<{ sightings: UnmatchedSighting[] }> {
+  const res = await fetch(`${API_BASE}/unmatched`, { credentials: "include" });
+  return handle(res);
+}
+
 export interface PhotoMetadata {
   captured_at_local: string | null;
   utc_offset_minutes: number | null;

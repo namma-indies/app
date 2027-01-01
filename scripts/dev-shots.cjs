@@ -43,6 +43,8 @@ const link = execFileSync(path.join(__dirname, "dev-stack.sh"), ["login"], { std
   await shot("spot");
   await tab("INDIEDEX");
   await shot("indiedex");
+  await view("MY STREET");
+  await shot("my-street");
   await view("JOURNAL");
   await shot("journal");
   await view("DOGS");

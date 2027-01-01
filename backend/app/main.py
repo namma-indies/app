@@ -35,6 +35,7 @@ from app.routes.sighting import router as sighting_router
 from app.routes.places import router as places_router
 from app.routes.stats import router as stats_router
 from app.routes.map import router as map_router
+from app.routes.unmatched import router as unmatched_router
 from app.routes.match import router as match_router
 from app.routes.moderation import router as moderation_router
 from app.routes.grievances import router as grievances_router
@@ -174,6 +175,7 @@ app.include_router(account_router)
 app.include_router(blocks_router)
 app.include_router(sighting_router)
 app.include_router(map_router)
+app.include_router(unmatched_router)
 app.include_router(stats_router)
 app.include_router(places_router)
 app.include_router(match_router)

@@ -72,6 +72,7 @@ export default defineConfig({
       "/sighting": { target: API, changeOrigin: true },
       "/dex": { target: API, changeOrigin: true },
       "/map": { target: API, changeOrigin: true },
+      "/unmatched": { target: API, changeOrigin: true },
       "/photo": { target: API, changeOrigin: true },
       "/dogs": { target: API, changeOrigin: true },
       "/proposal": { target: API, changeOrigin: true },
