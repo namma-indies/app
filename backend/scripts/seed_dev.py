@@ -158,6 +158,11 @@ async def seed(conn, storage) -> int:
         await conn.execute(
             "UPDATE individuals SET (first_seen_at, last_seen_at) = "
             "(SELECT min(captured_at), max(captured_at) FROM sightings WHERE individual_id = $1) WHERE id = $1", dog)
+        if name is None:
+            for who, said in ((ME, "Kalu"), (names[(i + 1) % 4], "Kalu"), (names[i % 4], "Blackie")):
+                await conn.execute(
+                    "INSERT INTO individual_names (id, individual_id, name, proposed_by) VALUES ($1, $2, $3, $4)",
+                    uuid7(), dog, said, people[who])
         # A fresh sighting that looks like this dog, waiting for "same dog?".
         if i < 3:
             asked = await sighting(names[i], photos[-1], place, i, near(base, 1.0))

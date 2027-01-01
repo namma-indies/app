@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getDog, HttpError, UnauthorizedError, type DogPage as Page, type DogPageSighting } from "../api";
+import NameSuggestions from "../components/NameSuggestions";
 import { apart } from "../components/Recognised";
 import { dogName, dogNumber, dogTitle } from "../dogLabel";
 import { formatDay, formatDayRange, formatWhen } from "../formatWhen";
@@ -91,6 +92,11 @@ export default function DogPage({
           </div>
         )}
       </div>
+
+      {page.suggested_names && (
+        <NameSuggestions key={page.id} dog={page} names={page.suggested_names} onUnauthorized={onUnauthorized}
+          onChange={(suggested_names) => setPage((p) => (p?.id === page.id ? { ...p, suggested_names } : p))} />
+      )}
 
       {thenAndNow && (
         <section className="dog-section">
