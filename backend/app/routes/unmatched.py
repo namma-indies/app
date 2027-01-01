@@ -9,7 +9,7 @@ WHAT IT SAYS ABOUT SOMEONE ELSE'S SIGHTING
 ------------------------------------------
 Less than `/map` does: the same grid cell, by the same rule
 (`app/precision.py`), with the day and no time. No id either, as on an
-animal's own page.
+animal's own page, and not in the photo's link (app/shared_photos.py).
 
 Everything visible comes back, and the client keeps what is near. That is so
 the request never has to say where the person is standing. If the corpus
@@ -25,7 +25,7 @@ from app.auth.deps import require_observer
 from app.config import settings
 from app.deps import get_conn, get_storage
 from app.name_privacy import shown_name
-from app.photos import thumb_key
+from app.shared_photos import thumb_urls
 from app.place_labels import labels_for
 from app.precision import resolve_precision
 from app.storage.s3 import S3Storage
@@ -56,8 +56,8 @@ async def get_unmatched(
         LIMIT $2
         """,
         observer_id, MAX_UNMATCHED)
-    keys = [thumb_key(r["s3_key"]) for r in rows if r["s3_key"]]
-    urls = iter(await storage.urls(keys))
+    urls = iter(await thumb_urls(storage, [(r["s3_key"], r["observer_id"] == observer_id)
+                                           for r in rows if r["s3_key"]]))
     named = await labels_for(conn, [(r["lat"], r["lng"]) for r in rows])
     out = []
     for r in rows:

@@ -54,7 +54,7 @@ from app.embed import EMBED_DIM, MODEL_NAME
 from app.names import suggested_names
 from app.reid_recipe import ACTIVE_RECIPE
 from app.name_privacy import shown_name
-from app.photos import thumb_key
+from app.shared_photos import thumb_urls
 from app.place_labels import labels_for
 from app.precision import resolve_precision
 from app.storage.s3 import S3Storage
@@ -255,8 +255,9 @@ async def get_dog(
     ruled out ("no 'usually here at 9pm'", issue #5). So your own sightings
     carry their time and their place, which you already know, and everyone
     else's carry the day they were seen and the photograph -- no time, no
-    place, not even the coarse cell the map would give. Their observer is
-    named as the card names them.
+    place, not even the coarse cell the map would give. Nor does their
+    photo's link say which sighting it is (app/shared_photos.py). Their
+    observer is named as the card names them.
 
     404 for an animal this viewer has no countable sighting of, exactly as
     they would be missing from `/dogs`.
@@ -280,7 +281,7 @@ async def get_dog(
         individual_id, observer_id, MAX_PAGE_SIGHTINGS)
     with_photo = [r for r in rows if r["s3_key"]]
     urls = dict(zip((r["id"] for r in with_photo),
-                    await storage.urls([thumb_key(r["s3_key"]) for r in with_photo])))
+                    await thumb_urls(storage, [(r["s3_key"], r["observer_id"] == observer_id) for r in with_photo])))
     mine = [r for r in rows if r["observer_id"] == observer_id]
     named = await labels_for(conn, [(r["lat"], r["lng"]) for r in mine if r["lat"] is not None])
     sightings = []
@@ -390,8 +391,8 @@ async def _cards(conn, storage: S3Storage, observer_id: UUID, *, only: UUID | No
     # so nothing hidden from the count -- a deleted account's, say -- shows here.
     photo_rows = await conn.fetch(
         f"""
-        SELECT individual_id, s3_key FROM (
-            SELECT s.individual_id, p.s3_key,
+        SELECT individual_id, s3_key, mine FROM (
+            SELECT s.individual_id, p.s3_key, s.observer_id = $3 AS mine,
                    -- p.id tiebreaks: photos of one sighting share created_at
                    -- exactly, so without it *which* photos appear on a card is
                    -- arbitrary and can change between loads.
@@ -438,9 +439,7 @@ async def _cards(conn, storage: S3Storage, observer_id: UUID, *, only: UUID | No
         ids, observer_id,
     )
 
-    # Sign every thumbnail over one client rather than one client per photo.
-    keys = [thumb_key(r["s3_key"]) for r in photo_rows]
-    urls = await storage.urls(keys)
+    urls = await thumb_urls(storage, [(r["s3_key"], r["mine"]) for r in photo_rows])
     photos: dict[UUID, list[str]] = {}
     for row, url in zip(photo_rows, urls):
         photos.setdefault(row["individual_id"], []).append(url)
