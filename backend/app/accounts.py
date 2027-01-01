@@ -55,7 +55,7 @@ OBSERVER_REFERENCES: dict[tuple[str, str], str] = {
     ("account_consents", "observer_id"): "erased",
     ("sighting_reports", "reporter_id"): "erased",
     # Name claims they made go (Q4); a name the community adopted would stay,
-    # unattributed -- nothing adopts names yet.
+    # unattributed -- nothing adopts names yet (app/names.py).
     ("individual_names", "proposed_by"): "erased",
     ("individual_names", "resolved_by"): "kept",
     ("individuals", "created_by_observer"): "kept",

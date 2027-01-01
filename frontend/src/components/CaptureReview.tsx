@@ -317,7 +317,7 @@ export default function CaptureReview({ captureId, onClose, onSaved, onUnauthori
     : regrouped ? `Publish ${animals}` : `Looks right · publish ${animals}`;
   // Until the capture is known there is nothing to say about it: not "ready", and not "needs grouping" either.
   const title = !detail ? "Loading…" : detail.processing_state === "ready" ? "Animal details" : "Check the animals";
-  const nameHint = `A name doesn’t decide which ${speciesNoun(commonSpecies(groups.map(speciesOf)))} this is.`;
+  const nameHint = `A name doesn’t decide which ${speciesNoun(commonSpecies(groups.map(speciesOf)))} this is. Once they’re recognised, others see it as a suggestion.`;
   const details = (group: string, thumb?: CaptureInstance) => <>
     <div className={thumb ? "capture-name-row" : undefined}>
       {thumb && <button type="button" className="capture-thumb" aria-label="Show the whole photo" onClick={() => setLightbox(true)}>

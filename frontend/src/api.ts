@@ -248,6 +248,20 @@ export const NO_METADATA: PhotoMetadata = {
  * backend/app/routes/photo_metadata.py. */
 export const EXIF_HEAD_BYTES = 131_072;
 
+/** The same question as readPhotoMetadata, but it throws when it could not be
+ * asked. "The file says nothing" and "there was no signal" need different
+ * handling when a hundred photos are read at once. */
+export async function fetchPhotoMetadata(file: Blob): Promise<PhotoMetadata> {
+  const form = new FormData();
+  form.append("head", file.slice(0, EXIF_HEAD_BYTES), "head.jpg");
+  const res = await fetch(`${API_BASE}/photo/metadata`, {
+    method: "POST",
+    credentials: "include",
+    body: form,
+  });
+  return handle<PhotoMetadata>(res);
+}
+
 /** Ask the server what a camera-roll photo already knows about itself.
  *
  * Resolves to NO_METADATA rather than rejecting when the call fails: the
@@ -257,24 +271,11 @@ export const EXIF_HEAD_BYTES = 131_072;
  * the user picks photos into a void.
  */
 export async function readPhotoMetadata(file: Blob): Promise<PhotoMetadata> {
-  const form = new FormData();
-  form.append("head", file.slice(0, EXIF_HEAD_BYTES), "head.jpg");
-  let res: Response;
   try {
-    res = await fetch(`${API_BASE}/photo/metadata`, {
-      method: "POST",
-      credentials: "include",
-      body: form,
-    });
-  } catch {
-    return NO_METADATA;
-  }
-  if (res.status === 401) throw new UnauthorizedError();
-  if (res.status === 428) throw responseError(res);
-  if (!res.ok) return NO_METADATA;
-  try {
-    return (await res.json()) as PhotoMetadata;
-  } catch {
+    return await fetchPhotoMetadata(file);
+  } catch (err) {
+    if (err instanceof UnauthorizedError) throw err;
+    if (err instanceof HttpError && err.status === 428) throw err;
     return NO_METADATA;
   }
 }
@@ -557,7 +558,7 @@ export interface Dog {
   id: string;
   /** Set only when every sighting of it agrees; otherwise null. */
   species?: "dog" | "cat" | null;
-  /** Null until naming ships (issue #4); the card falls back to a number. */
+  /** Null until a name is settled (issue #4); the card falls back to a number. */
   name: string | null;
   /** Theirs for good, and the same for everyone looking. See `dogLabel.ts`. */
   number: number;
@@ -590,6 +591,20 @@ export interface Dog {
    * first. A fact about uploads -- one camera saw both -- unlike `looks_like`,
    * which is a guess for a human to check. */
   company: Companion[];
+  /** What people who have logged them call them, oldest suggestion first. None
+   * of these is the animal's name. Absent from an older server. */
+  suggested_names?: SuggestedName[];
+}
+
+export interface SuggestedName {
+  /** Untrusted text, like `by`. */
+  name: string;
+  /** You are one of the people suggesting it. */
+  mine: boolean;
+  /** How many people, you included. */
+  people: number;
+  /** Display names of the others. */
+  by: string[];
 }
 
 export interface Companion {
@@ -635,11 +650,22 @@ export interface DogPageSighting {
 export interface DogPage extends Dog {
   /** Newest first, capped. */
   sightings: DogPageSighting[];
+  /** Moderators only: may take a suggested name off this animal. */
+  can_remove_names?: boolean;
 }
 
 export async function getDog(id: string): Promise<DogPage> {
   const res = await fetch(`${API_BASE}/dogs/${encodeURIComponent(id)}`, { credentials: "include" });
   return handle<DogPage>(res);
+}
+
+/** Suggest a name, take your own back, or (moderators) remove one. Resolves to
+ * the suggestions as they now stand. */
+export async function changeNames(
+  id: string, action: "suggest" | "withdraw" | "remove", name: string,
+): Promise<SuggestedName[]> {
+  const path = `/dogs/${encodeURIComponent(id)}/names${action === "suggest" ? "" : `/${action}`}`;
+  return (await handleWithDetail<{ names: SuggestedName[] }>(await sendJson(path, "POST", { name }))).names;
 }
 
 /** Your own photograph of this animal, full size and without metadata, to put
