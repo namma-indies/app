@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -15,7 +15,9 @@ import { getRecognised, markRecognisedSeen, UnauthorizedError, type Recognition 
 import { haptic } from "../haptics";
 import Recognised, { apart, knownLine } from "./Recognised";
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+// The dates below are in 2026, and dates from another year are shown with it.
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-28T09:00:00Z") }); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); });
 
 function recognition(over: Partial<Recognition> = {}): Recognition {
   return {
