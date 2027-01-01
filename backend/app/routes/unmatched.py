@@ -24,6 +24,7 @@ from app.aggregates import countable_sighting, visible_to
 from app.auth.deps import require_observer
 from app.config import settings
 from app.deps import get_conn, get_storage
+from app.name_privacy import shown_name
 from app.photos import thumb_key
 from app.place_labels import labels_for
 from app.precision import resolve_precision
@@ -42,7 +43,7 @@ async def get_unmatched(
 ):
     rows = await conn.fetch(
         f"""
-        SELECT s.captured_at, s.species, s.observer_id, o.display_name,
+        SELECT s.captured_at, s.species, s.observer_id, {shown_name('o')} AS display_name,
                ST_Y(s.geog::geometry) AS lat, ST_X(s.geog::geometry) AS lng,
                (SELECT p.s3_key FROM photos p WHERE p.sighting_id = s.id
                  ORDER BY (p.id IS NOT DISTINCT FROM s.cover_photo_id) DESC, p.created_at, p.id

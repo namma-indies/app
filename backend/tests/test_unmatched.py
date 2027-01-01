@@ -74,3 +74,15 @@ async def test_hidden_blocked_and_placeless_sightings_are_absent(authed_client):
         await c.execute("INSERT INTO observer_blocks (id, blocker_id, blocked_id) VALUES ($1,$2,$3)",
                         uuid7(), me, priya)
     assert await _get(client) == []
+
+
+@pytest.mark.asyncio
+async def test_a_hidden_name_is_not_given(authed_client):
+    client, me = authed_client
+    priya = await _second_observer(client, "Priya")
+    client.cookies.set("session", issue_session(priya))
+    await _post(client)
+    await client.put("/me/name-hidden", json={"hidden": True})
+    client.cookies.set("session", issue_session(me))
+    [s] = await _get(client)
+    assert s["observer"] is None and s["mine"] is False
