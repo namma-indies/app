@@ -11,6 +11,7 @@ import HapticsCheck, { HAPTICS_CHECK_PARAM, wantsHapticsCheck } from "./componen
 import { getAccount, getDex, getMe, isAccountRestricted, UnauthorizedError, type Account } from "./api";
 import DeleteAccount from "./components/DeleteAccount";
 import BlockedPeople from "./components/BlockedPeople";
+import HideName from "./components/HideName";
 import LegalLinks from "./components/LegalLinks";
 import AccountMenu from "./components/AccountMenu";
 import ConsentReview from "./components/ConsentReview";
@@ -51,6 +52,7 @@ export default function App() {
   // Set when a moderator has banned this account (#180).
   const [suspended, setSuspended] = useState(false);
   const [showingBlocks, setShowingBlocks] = useState(false);
+  const [showingName, setShowingName] = useState(false);
   const [failed, setFailed] = useState(0);
   const [retryAt, setRetryAt] = useState<number | null>(null);
   const [showFailed, setShowFailed] = useState(false);
@@ -263,6 +265,7 @@ export default function App() {
             5.1.1(v)) and signing out: findable from every screen, without
             being the first thing on every screen. */}
         <AccountMenu
+          onName={() => setShowingName(true)}
           onBlocked={() => setShowingBlocks(true)}
           onDeleteAccount={() => setDeletingAccount(true)}
           onSignOut={() => void signOut()}
@@ -275,6 +278,10 @@ export default function App() {
         <DeleteAccount onClose={() => setDeletingAccount(false)}
           onScheduled={(account) => { probe.current++; setDeletingAccount(false); setPendingDeletion(account); }}
           onUnauthorized={() => { setDeletingAccount(false); setUnauthorized(true); }} />
+      )}
+      {showingName && (
+        <HideName onClose={() => setShowingName(false)}
+          onUnauthorized={() => { setShowingName(false); setUnauthorized(true); }} />
       )}
       {showingBlocks && (
         <BlockedPeople onClose={() => setShowingBlocks(false)} onChanged={visibilityChanged}

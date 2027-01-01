@@ -4,7 +4,7 @@ import { apart } from "../components/Recognised";
 import { dogName, dogNumber, dogTitle } from "../dogLabel";
 import { formatDay, formatDayRange, formatWhen } from "../formatWhen";
 import { speciesNoun } from "../species";
-import { companyHead, TAG_LABELS, whereLine } from "./Dogs";
+import { byLine, companyHead, TAG_LABELS, whereLine } from "./Dogs";
 
 /** One animal's own page.
  *
@@ -87,7 +87,7 @@ export default function DogPage({
           <br />
           {whereLine(page)}
         </div>
-        {page.observers.length > 0 && <div className="dog-by">also logged by {page.observers.join(", ")}</div>}
+        {byLine(page) && <div className="dog-by">also {byLine(page)}</div>}
         {page.tags.length > 0 && (
           <div className="marks">
             {page.tags.map((t) => <span key={t} className="mk">{TAG_LABELS[t] ?? t.toUpperCase()}</span>)}
@@ -104,7 +104,7 @@ export default function DogPage({
                 <img src={s.thumb_url!} alt="" />
                 <figcaption>
                   {formatDay(whenOf(s)).toUpperCase()}
-                  <span>{s.mine ? "YOU" : (s.observer ?? "").toUpperCase()}</span>
+                  <span>{s.mine ? "YOU" : (s.observer ?? "someone else").toUpperCase()}</span>
                 </figcaption>
               </figure>
             ))}

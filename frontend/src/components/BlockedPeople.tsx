@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getBlocks, unblock, UnauthorizedError, type Block } from "../api";
+import { formatDay } from "../formatWhen";
 
 /** The people you have blocked, to unblock (#180). */
 export default function BlockedPeople({ onClose, onChanged, onUnauthorized }: {
@@ -38,7 +39,8 @@ export default function BlockedPeople({ onClose, onChanged, onUnauthorized }: {
         {blocks?.length === 0 && <p className="hint">You haven’t blocked anyone.</p>}
         {blocks?.map((b) => (
           <div key={b.id} className="blocked-row">
-            <span>{b.name}</span>
+            {/* The day tells two people without a name apart. */}
+            <span>{b.name} <small className="hint">blocked {formatDay(b.created_at)}</small></span>
             <button className="link-btn" onClick={() => void lift(b)}>Unblock</button>
           </div>
         ))}

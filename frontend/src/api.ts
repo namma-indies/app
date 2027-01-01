@@ -787,6 +787,8 @@ export async function markRecognisedSeen(recognisedAt: string): Promise<void> {
 export interface Me {
   id: string;
   display_name: string | null;
+  /** They keep their name from other people; absent on an older server. */
+  name_hidden?: boolean;
   is_moderator: boolean;
   multi_animal_enabled?: boolean;
   /** The language they speak their notes in (#167); null until asked and answered. */
@@ -812,6 +814,11 @@ export async function setNoteLanguage(language: NoteLanguage): Promise<{ note_la
     body: JSON.stringify({ language }),
   });
   return handle(res);
+}
+
+/** Keep your name off what other people see, or show it again. */
+export async function setNameHidden(hidden: boolean): Promise<{ name_hidden: boolean }> {
+  return handle(await sendJson("/me/name-hidden", "PUT", { hidden }));
 }
 
 /** Used only to decide whether to render the moderation tab. Every moderation
