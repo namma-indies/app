@@ -9,6 +9,7 @@ import asyncio
 import asyncpg
 import pytest
 
+from app import media_purges
 from app.config import settings
 from app.media_purges import purge, purge_later, settled
 
@@ -106,3 +107,13 @@ async def test_a_save_of_the_same_key_waits_for_a_purge_in_progress(migrated_db)
             await lock_key(c, "notes/k.m4a")                     # free again
     finally:
         await pool.close()
+
+
+async def test_settled_returns_when_every_purge_has_just_finished(monkeypatch):
+    """A finished task whose done callback has not run yet once made it spin for ever."""
+    monkeypatch.setattr(media_purges, "_running", set())
+    task = asyncio.get_running_loop().create_task(asyncio.sleep(0))
+    await task
+    media_purges._running.add(task)
+    await media_purges.settled()
+    assert not media_purges._running

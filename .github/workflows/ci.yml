@@ -23,6 +23,7 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 20  # takes about 5; a stuck test once held a runner for 6 hours
     steps:
       - uses: actions/checkout@v4
 
