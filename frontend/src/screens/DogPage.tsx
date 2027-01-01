@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getDog, HttpError, UnauthorizedError, type DogPage as Page, type DogPageSighting } from "../api";
+import NameSuggestions from "../components/NameSuggestions";
 import { apart } from "../components/Recognised";
 import ShareDog from "../components/ShareDog";
 import { dogName, dogNumber, dogTitle } from "../dogLabel";
@@ -99,6 +100,11 @@ export default function DogPage({
 
       {canShare && <button className="btn btn-secondary dog-share" onClick={() => setSharing(true)}>SHARE THIS {noun.toUpperCase()}</button>}
       {sharing && <ShareDog page={page} onClose={() => setSharing(false)} onUnauthorized={onUnauthorized} />}
+
+      {page.suggested_names && (
+        <NameSuggestions key={page.id} dog={page} names={page.suggested_names} onUnauthorized={onUnauthorized}
+          onChange={(suggested_names) => setPage((p) => (p?.id === page.id ? { ...p, suggested_names } : p))} />
+      )}
 
       {thenAndNow && (
         <section className="dog-section">

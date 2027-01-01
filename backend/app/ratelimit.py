@@ -222,6 +222,10 @@ def block_limit() -> Limit:
     return Limit(settings.rl_block_times, settings.rl_block_window_s)
 
 
+def name_limit() -> Limit:
+    return Limit(settings.rl_name_times, settings.rl_name_window_s)
+
+
 def email_addr_limit() -> Limit:
     return Limit(settings.rl_email_addr_times, settings.rl_email_addr_window_s)
 

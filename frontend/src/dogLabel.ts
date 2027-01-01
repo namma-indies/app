@@ -5,8 +5,8 @@
  * confirmation, and the same for every person looking. It used to be a card's
  * position in one screen's list, which is why this lives in one place now.
  *
- * Until naming ships (issue #4) the number is the identity. A name, once
- * there is one, replaces it wherever the animal is mentioned. */
+ * Until a name is settled (issue #4) the number is the identity; suggested
+ * names are shown beside it, never instead. A name, once there is one, replaces it wherever the animal is mentioned. */
 
 export interface Identified {
   name: string | null;

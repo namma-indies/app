@@ -4,6 +4,7 @@ import Review from "./Review";
 import { speciesNoun } from "../species";
 import { formatDayRange } from "../formatWhen";
 import { dogName, dogNumber, dogTitle } from "../dogLabel";
+import { suggestedLine } from "../components/NameSuggestions";
 import DogPage from "./DogPage";
 
 /** The catalogue of identified individuals, and the matches that feed it.
@@ -228,6 +229,7 @@ export default function Dogs({
               {whereLine(d)}
             </div>
             {byLine(d) && <div className="dog-by">{byLine(d)}</div>}
+            {!!d.suggested_names?.length && <div className="dog-suggested">{suggestedLine(d.suggested_names)}</div>}
             {d.tags.length > 0 && (
               <div className="marks">
                 {d.tags.map((t) => (

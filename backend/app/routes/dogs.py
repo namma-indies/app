@@ -10,11 +10,10 @@ producing them.
 Two things this deliberately does not do:
 
 * It does not name dogs. `individuals.name` exists and nothing sets it, because
-  naming needs rules first -- who may name, whether a name can change, and what
-  happens when two feeders call one animal different things. The schema is
-  ready (`named_by`, `named_at`); the policy is not. Cards show an identity
-  number until then, which is honest: the identity is the re-ID grouping, not
-  the label.
+  what settles a name is not decided (#4, #55, #56). Names people have
+  suggested are carried beside the number, as suggestions (app/names.py).
+  The number stays the title until then, which is honest: the identity is the
+  re-ID grouping, not the label.
 * It does not publish precise territory to everyone. See below.
 
 LOCATION
@@ -52,6 +51,7 @@ from app.auth.deps import require_observer
 from app.config import settings
 from app.deps import get_conn, get_storage
 from app.embed import EMBED_DIM, MODEL_NAME
+from app.names import suggested_names
 from app.reid_recipe import ACTIVE_RECIPE
 from app.name_privacy import shown_name
 from app.photos import thumb_key
@@ -296,7 +296,9 @@ async def get_dog(
             "place": named.get((r["lat"], r["lng"])) if own and r["lat"] is not None else None,
             "thumb_url": urls.get(r["id"]),
         })
-    return {**cards[0], "sightings": sightings}
+    moderator = await conn.fetchval(
+        "SELECT trust_tier = 'moderator' AND NOT store_reviewer FROM observers WHERE id = $1", observer_id)
+    return {**cards[0], "sightings": sightings, "can_remove_names": bool(moderator)}
 
 
 @router.get("/dogs/{individual_id}/share-photo/{sighting_id}")
@@ -449,6 +451,7 @@ async def _cards(conn, storage: S3Storage, observer_id: UUID, *, only: UUID | No
     named = await labels_for(conn, [(r["lat"], r["lng"]) for r in loc_rows])
     similar = await _look_alikes(conn, ids, observer_id)
     company = await _company(conn, ids, observer_id)
+    names = await suggested_names(conn, ids, observer_id)
 
     # A dog's descriptors come from many sightings that may disagree (one
     # observer says injured, a later one says healthy). Take the most frequent
@@ -517,6 +520,8 @@ async def _cards(conn, storage: S3Storage, observer_id: UUID, *, only: UUID | No
                 # Other animals photographed in the same frame as this one,
                 # most often first. A fact about uploads, unlike `looks_like`.
                 "company": company.get(d["id"], []),
+                # Suggestions, oldest first. None of them is the animal's name.
+                "suggested_names": names.get(d["id"], []),
             }
         )
     return out

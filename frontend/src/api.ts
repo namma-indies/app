@@ -536,7 +536,7 @@ export interface Dog {
   id: string;
   /** Set only when every sighting of it agrees; otherwise null. */
   species?: "dog" | "cat" | null;
-  /** Null until naming ships (issue #4); the card falls back to a number. */
+  /** Null until a name is settled (issue #4); the card falls back to a number. */
   name: string | null;
   /** Theirs for good, and the same for everyone looking. See `dogLabel.ts`. */
   number: number;
@@ -569,6 +569,20 @@ export interface Dog {
    * first. A fact about uploads -- one camera saw both -- unlike `looks_like`,
    * which is a guess for a human to check. */
   company: Companion[];
+  /** What people who have logged them call them, oldest suggestion first. None
+   * of these is the animal's name. Absent from an older server. */
+  suggested_names?: SuggestedName[];
+}
+
+export interface SuggestedName {
+  /** Untrusted text, like `by`. */
+  name: string;
+  /** You are one of the people suggesting it. */
+  mine: boolean;
+  /** How many people, you included. */
+  people: number;
+  /** Display names of the others. */
+  by: string[];
 }
 
 export interface Companion {
@@ -614,11 +628,22 @@ export interface DogPageSighting {
 export interface DogPage extends Dog {
   /** Newest first, capped. */
   sightings: DogPageSighting[];
+  /** Moderators only: may take a suggested name off this animal. */
+  can_remove_names?: boolean;
 }
 
 export async function getDog(id: string): Promise<DogPage> {
   const res = await fetch(`${API_BASE}/dogs/${encodeURIComponent(id)}`, { credentials: "include" });
   return handle<DogPage>(res);
+}
+
+/** Suggest a name, take your own back, or (moderators) remove one. Resolves to
+ * the suggestions as they now stand. */
+export async function changeNames(
+  id: string, action: "suggest" | "withdraw" | "remove", name: string,
+): Promise<SuggestedName[]> {
+  const path = `/dogs/${encodeURIComponent(id)}/names${action === "suggest" ? "" : `/${action}`}`;
+  return (await handleWithDetail<{ names: SuggestedName[] }>(await sendJson(path, "POST", { name }))).names;
 }
 
 /** Your own photograph of this animal, full size and without metadata, to put
