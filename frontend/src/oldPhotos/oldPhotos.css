@@ -30,7 +30,7 @@ button.old-thumb { cursor: pointer; }
   font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
 }
 .old-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.6rem; }
-.old-actions input {
+.old-actions > input {
   flex: 1 1 100%; min-width: 0; font: inherit; padding: 0.5rem;
   border: 2px solid var(--line); border-radius: 3px; background: var(--frame); color: var(--ink);
 }

@@ -252,6 +252,7 @@ describe("the sheet", () => {
     await choose(nothing("a"), nothing("b"));
     const dates = (await screen.findByText("No date (2)")).closest("section")!;
     fireEvent.click(within(dates).getByRole("button", { name: "Select all 2" }));
+    fireEvent.change(within(dates).getByLabelText("I know"), { target: { value: "exact" } });
     const when = within(dates).getByLabelText("When were these taken?");
     fireEvent.change(when, { target: { value: "2999-01-01T10:00" } });
     fireEvent.click(within(dates).getByRole("button", { name: "Set for 2 photos" }));
@@ -264,5 +265,20 @@ describe("the sheet", () => {
     await screen.findByText("Ready (2)");
     fireEvent.click(screen.getByRole("button", { name: /Undo what I filled in/ }));
     await screen.findByText("No date (2)");
+  });
+
+  it("takes a rough date, shows it as rough and sends how rough it is", async () => {
+    await choose(JSON.stringify({ ...EXIF, captured_at_local: null, has_date: false, name: "a" }));
+    const dates = (await screen.findByText("No date (1)")).closest("section")!;
+    fireEvent.click(within(dates).getByRole("button", { name: "Undated photo 1" }));
+    fireEvent.change(within(dates).getByLabelText("I know"), { target: { value: "season" } });
+    fireEvent.change(within(dates).getByLabelText("Season"), { target: { value: "summer" } });
+    fireEvent.change(within(dates).getByLabelText("Year"), { target: { value: "2023" } });
+    fireEvent.click(within(dates).getByRole("button", { name: "Set for 1 photo" }));
+    await screen.findByText("summer 2023");
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 photo" }));
+    await waitFor(() => expect(uploads).toHaveLength(1));
+    expect(uploads[0].form.get("date_precision")).toBe("season");
+    expect(uploads[0].form.get("captured_at")).toMatch(/^2023-04-1/);
   });
 });

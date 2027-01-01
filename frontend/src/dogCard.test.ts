@@ -15,6 +15,14 @@ describe("what the picture says", () => {
     });
   });
 
+  it("does not name a month nobody gave", () => {
+    const since = (first_seen_precision: "month" | "season" | "year") =>
+      cardWords({ ...dog, first_seen: "2023-04-15", first_seen_precision }).facts[0];
+    expect(since("month")).toBe("Known since April 2023.");
+    expect(since("season")).toBe("Known since summer 2023.");
+    expect(since("year")).toBe("Known since 2023.");
+  });
+
   it("uses a settled name", () => {
     expect(cardWords({ ...dog, name: "Kaju" })).toMatchObject({ title: "Kaju", unnamed: null });
   });

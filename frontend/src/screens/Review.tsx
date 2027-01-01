@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { commonSpecies, speciesNoun } from "../species";
 import BlockSheet from "../components/BlockSheet";
 import PairMap, { type PairPoint } from "../components/PairMap";
-import { whenText, whereText } from "../pairWhere";
+import { sideDate, whenText, whereText } from "../pairWhere";
 import { dogNumber } from "../dogLabel";
 import {
   getProposals,
@@ -232,7 +232,7 @@ export default function Review({
                   </div>
                 </>}
                 <span className="match-date">
-                  {SIDE_LABELS[sideIndex]} · {side.date}
+                  {SIDE_LABELS[sideIndex]} · {sideDate(side)}
                   {side.mine ? " · YOUR PHOTO" : ""}
                 </span>
                 {!side.mine && (

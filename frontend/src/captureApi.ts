@@ -1,4 +1,5 @@
 import { API_BASE } from "./apiBase";
+import type { DatePrecision } from "./formatWhen";
 import type { HeardText } from "./components/Transcript";
 import { buildSightingForm, HttpError, responseError, retryAfterSeconds, UnauthorizedError, type LaterNote, type PostSightingInput, type SightingAttrs } from "./api";
 
@@ -7,6 +8,7 @@ export interface CaptureSummary {
   capture_id: string;
   processing_state: CaptureState;
   captured_at: string;
+  date_precision?: DatePrecision;
   sighting_ids: string[];
   note: string | null;
   /** A picture to show beside it in the Journal: the first animal's frame. */

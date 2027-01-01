@@ -1,4 +1,5 @@
 import type { GeoSource } from "../api";
+import type { DatePrecision } from "../formatWhen";
 
 /**
  * Where and when an imported photo says it was taken.
@@ -11,6 +12,8 @@ import type { GeoSource } from "../api";
  */
 export interface ImportOrigin {
   captured_at: string;
+  /** Set when the person only knew roughly; absent means exact. */
+  date_precision?: DatePrecision;
   lat?: number;
   lng?: number;
   geo_accuracy_m?: number;

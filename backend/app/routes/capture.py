@@ -2,7 +2,7 @@ import hashlib
 import json
 import math
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 import asyncpg
@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Reques
 from starlette.concurrency import run_in_threadpool
 
 from app.auth.deps import require_observer
-from app.capture_contracts import CaptureReceipt, CaptureReview, CaptureStatus, MULTI_PIPELINE_VERSION
+from app.capture_contracts import CaptureReceipt, CaptureReview, CaptureStatus, DatePrecision, MULTI_PIPELINE_VERSION
 from app.captures import publish_groups, receipt, status, validate_groups
 from app import screening
 from app.config import settings
@@ -82,7 +82,7 @@ async def create_capture(request: Request, photos: list[UploadFile] | None = Fil
         lng: float | None = Form(None), geo_accuracy_m: float | None = Form(None),
         client_token: str | None = Form(None, max_length=200),
         geo_source: Literal["device_gps", "pin", "none", "exif"] = Form(...),
-        captured_at: datetime = Form(...), reported_at: datetime | None = Form(None),
+        captured_at: datetime = Form(...), date_precision: Annotated[DatePrecision, Form()] = "exact", reported_at: datetime | None = Form(None),
         note: str | None = Form(None, max_length=4000),
         share_with_team: bool = Form(False),
         note_language: str | None = Form(None, max_length=8),
@@ -156,12 +156,12 @@ async def create_capture(request: Request, photos: list[UploadFile] | None = Fil
     try:
         async with pool.acquire() as conn, conn.transaction():
             capture = await conn.fetchrow("""INSERT INTO captures(id,observer_id,client_token,kind,
-                captured_at,reported_at,geog,geo_source,geo_accuracy_m,attrs,clip_s3_key,clip_sha256,audio_s3_key)
+                captured_at,reported_at,geog,geo_source,geo_accuracy_m,attrs,clip_s3_key,clip_sha256,audio_s3_key,date_precision)
                 VALUES($1,$2,$3,$4,$5,$6,
                     CASE WHEN $7::bool THEN ST_SetSRID(ST_MakePoint($8,$9),4326)::geography ELSE NULL END,
-                    $10,$11,$12::jsonb,$13,$14,$15) RETURNING *""",capture_id,observer_id,client_token,
+                    $10,$11,$12::jsonb,$13,$14,$15,$16) RETURNING *""",capture_id,observer_id,client_token,
                 "video" if video is not None else "photo",captured_at,reported_at,has_geo,lng,lat,
-                geo_source,geo_accuracy_m,json.dumps(attrs),clip_key,clip_sha,audio_key)
+                geo_source,geo_accuracy_m,json.dumps(attrs),clip_key,clip_sha,audio_key,date_precision)
             # Off every shared surface until screened (#181).
             await screening.start(conn,capture_id)
             # The language to transcribe in (#167): this note's own, else the usual one.

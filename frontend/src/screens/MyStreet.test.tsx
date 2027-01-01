@@ -54,6 +54,13 @@ describe("my street", () => {
     expect(screen.getByText(/or one of those above/)).toBeInTheDocument();
   });
 
+  it("shows a rough date as rough, never as a day", async () => {
+    show([dog(1, { last_seen: "2023-04-15", last_seen_precision: "season" })],
+      [loose({ day: "2022-07-01", date_precision: "year" })]);
+    expect(await screen.findByText(/last seen summer 2023/)).toBeInTheDocument();
+    expect(screen.getByText(/^2022 · Priya/)).toBeInTheDocument();
+  });
+
   it("falls back to where you last logged an animal, and says so", async () => {
     vi.mocked(locateQuietly).mockResolvedValue(null);
     show([dog(1), dog(2, FAR)], [], [own(HERE, "2026-01-01T00:00:00Z"), own(FAR, "2026-11-01T00:00:00Z")]);
