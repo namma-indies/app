@@ -136,5 +136,5 @@ def purge_later(pool, storage, key: str) -> None:
 
 async def settled() -> None:
     """Wait for purges started here to finish (for tests)."""
-    while _running:
-        await asyncio.gather(*list(_running), return_exceptions=True)
+    from app.background import settle
+    await settle(_running)
