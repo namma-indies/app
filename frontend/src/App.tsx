@@ -8,10 +8,11 @@ import { failedCount, flush, nextRetryAt, setOnFlushed, setOnUnauthorized } from
 import Celebration from "./components/Celebration";
 import FailedSightings from "./components/FailedSightings";
 import HapticsCheck, { HAPTICS_CHECK_PARAM, wantsHapticsCheck } from "./components/HapticsCheck";
-import { getAccount, getDex, getMe, isAccountRestricted, UnauthorizedError, type Account } from "./api";
+import { getAccount, getDex, getMe, isAccountRestricted, UnauthorizedError, type Account, type Me } from "./api";
 import DeleteAccount from "./components/DeleteAccount";
 import BlockedPeople from "./components/BlockedPeople";
-import HideName from "./components/HideName";
+import YourName from "./components/YourName";
+import NamePrompt from "./components/NamePrompt";
 import LegalLinks from "./components/LegalLinks";
 import AccountMenu from "./components/AccountMenu";
 import ConsentReview from "./components/ConsentReview";
@@ -53,6 +54,7 @@ export default function App() {
   const [suspended, setSuspended] = useState(false);
   const [showingBlocks, setShowingBlocks] = useState(false);
   const [showingName, setShowingName] = useState(false);
+  const [me, setMe] = useState<Me | null>(null);
   const [failed, setFailed] = useState(0);
   const [retryAt, setRetryAt] = useState<number | null>(null);
   const [showFailed, setShowFailed] = useState(false);
@@ -110,8 +112,8 @@ export default function App() {
         // round trip on every load. A failure here is not an auth problem --
         // it just means no extra tab.
         getMe()
-          .then((me) => setIsModerator(me.is_moderator))
-          .catch(() => setIsModerator(false));
+          .then((found) => { setMe(found); setIsModerator(found.is_moderator); })
+          .catch(() => { setMe(null); setIsModerator(false); });
       })
       .catch(async (err) => {
         if (current !== probe.current) return;
@@ -189,6 +191,7 @@ export default function App() {
     setPendingDeletion(null);
     setSuspended(false);
     setNeedsConsent(false);
+    setMe(null);
     setUnauthorized(true);
   }
 
@@ -274,13 +277,15 @@ export default function App() {
       {retryAt && retryAt > Date.now() && <p className="sync-delay" role="status">
         Upload limit reached. Your photos are saved on this device. Sync resumes after {new Date(retryAt).toLocaleString()}.
       </p>}
+      {!needsConsent && <NamePrompt me={me} onChoose={() => setShowingName(true)} />}
       {deletingAccount && (
         <DeleteAccount onClose={() => setDeletingAccount(false)}
           onScheduled={(account) => { probe.current++; setDeletingAccount(false); setPendingDeletion(account); }}
           onUnauthorized={() => { setDeletingAccount(false); setUnauthorized(true); }} />
       )}
       {showingName && (
-        <HideName onClose={() => setShowingName(false)}
+        <YourName onClose={() => setShowingName(false)}
+          onSaved={setMe}
           onUnauthorized={() => { setShowingName(false); setUnauthorized(true); }} />
       )}
       {showingBlocks && (

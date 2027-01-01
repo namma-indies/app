@@ -13,6 +13,7 @@ are not signed in -- see docs/specs/2026-09-13-aggregate-api-design.md.
 from uuid import UUID
 
 from app.config import settings
+from app.name_privacy import staff_name
 
 
 def coarse_geog(column: str = "s.geog") -> str:
@@ -320,7 +321,7 @@ async def observer_rows(conn) -> list[dict]:
         f"""
         SELECT
             o.id,
-            o.display_name,
+            {staff_name('o')} AS display_name,
             o.email,
             -- How many people have blocked them, and whether a moderator has
             -- banned them (#180): a signal for a person to read, never a trigger.
@@ -336,7 +337,7 @@ async def observer_rows(conn) -> list[dict]:
         FROM observers o
         LEFT JOIN sightings s ON s.observer_id = o.id
         WHERE o.deleted_at IS NULL AND o.deletion_requested_at IS NULL
-        GROUP BY o.id, o.display_name, o.email, o.created_via, o.trust_tier, o.created_at, o.banned_at
+        GROUP BY o.id, o.email, o.created_via, o.trust_tier, o.created_at, o.banned_at
         ORDER BY sightings DESC, o.created_at ASC
         """
     )

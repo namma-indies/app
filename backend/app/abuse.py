@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from app.auth.deps import require_moderator, require_observer
 from app.config import settings
 from app.deps import get_conn
+from app.name_privacy import staff_name
 from app.ratelimit import REPLAY_HEADER, Limit, check, client_key, refund, stats_limit
 
 logger = logging.getLogger(__name__)
@@ -133,8 +134,8 @@ async def snapshot(conn, hours: int = 24) -> dict:
     """, hours, started)
     # captures includes the legacy insert trigger: one row per accepted
     # upload, however many animal sightings a multi-animal capture publishes.
-    spikes = await conn.fetch("""
-        SELECT o.id, o.display_name,
+    spikes = await conn.fetch(f"""
+        SELECT o.id, {staff_name('o')} AS display_name,
             count(*) FILTER (WHERE c.created_at > now()-interval '1 hour') AS recent,
             count(*) FILTER (WHERE c.created_at <= now()-interval '1 hour') AS previous
         FROM captures c JOIN observers o ON o.id=c.observer_id

@@ -25,7 +25,7 @@ it("holds every policy, blocking, deletion and sign-out", async () => {
   for (const name of ["Terms of Service", "Community Guidelines", "Privacy Policy", "Grievances", "Support"]) {
     expect(screen.getByRole("link", { name })).toBeInTheDocument();
   }
-  for (const name of ["Hide my name", "Blocked people", "Delete account", "Sign out"]) {
+  for (const name of ["Your name", "Blocked people", "Delete account", "Sign out"]) {
     expect(screen.getByRole("button", { name })).toBeInTheDocument();
   }
 });
