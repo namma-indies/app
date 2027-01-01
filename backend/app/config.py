@@ -132,8 +132,10 @@ class Settings(BaseSettings):
     terms_version: str = Field(default="", max_length=100)
     privacy_version: str = Field(default="", max_length=100)
     community_guidelines_version: str = Field(default="", max_length=100)
-    # A self-assertion only; no birth date is collected. Product decides N.
-    consent_minimum_age: int | None = Field(default=None, ge=1, le=120)
+    # A self-assertion only; no birth date is collected. 18 (#194) because
+    # India's DPDP Act counts everyone younger as a child, whose data needs
+    # verifiable parental consent, which nothing here can take.
+    consent_minimum_age: int | None = Field(default=18, ge=1, le=120)
     # Clients from before the consent flow (#228) don't send the consent
     # capability header and treat 428 as a permanent failure (their upload
     # queue marks uploads failed). Until this instant they are let through

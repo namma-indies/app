@@ -101,7 +101,7 @@ async def signup(client, fields=None, *, address="person@example.invalid"):
 
 def test_configuration_defaults_off_and_requires_all_versions():
     defaults = Settings(_env_file=None)
-    assert defaults.consent_enabled is False and defaults.consent_minimum_age is None
+    assert defaults.consent_enabled is False and defaults.consent_minimum_age == 18
     with pytest.raises(ValidationError, match="consent requires current"):
         Settings(_env_file=None, consent_enabled=True, terms_version="one", privacy_version="one")
     for age in (0, -1, 121):

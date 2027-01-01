@@ -13,7 +13,7 @@ Aswin must set these privately once the approved documents are published:
 | `PRIVACY_VERSION` | Opaque identifier for the published privacy revision |
 | `COMMUNITY_GUIDELINES_VERSION` | Opaque identifier for the guidelines revision |
 | `CONSENT_ENABLED` | Set true after current clients and the final links are available |
-| `CONSENT_MINIMUM_AGE` | Optional integer for the age assertion; leave unset while #194 is undecided |
+| `CONSENT_MINIMUM_AGE` | Age people confirm at sign-up, default `18` (#194). Lower it only with a verifiable parental-consent flow in place |
 | `CONSENT_LEGACY_CLIENTS_UNTIL` | Optional timezone-aware instant (e.g. `2027-01-31T00:00:00+05:30`). Until then, clients that don't send `X-IndieDex-Consent-Flow` are let through instead of answered 428. Unset = no grace |
 
 Also configure #222's `TERMS_URL`, `PRIVACY_URL`,
@@ -80,8 +80,10 @@ parental-consent or age-verification implementation.
   change. Deletion, sign-out and help remain available.
 - Confirm the explicit email account-creation choice, which avoids repeated
   agreement on ordinary email sign-in.
-- Decide N and the under-age/parental policy in #194 before configuring an age
-  assertion; the setting alone does not establish that policy.
+- Under-age policy (#194): the default is 18, the age below which India's
+  Digital Personal Data Protection Act 2023 treats a person as a child
+  (s. 2(f)) and requires verifiable parental consent (s. 9). Going lower needs
+  that consent flow first.
 - Choose the approved version identifiers, publication owners and when a
   document change warrants a fresh acceptance request.
 - Confirm receipt erasure with the account under the current deletion promise.
