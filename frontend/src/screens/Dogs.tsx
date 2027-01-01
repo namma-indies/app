@@ -207,13 +207,13 @@ export default function Dogs({
               caption. The rest are a strip under it. */}
           {d.photos[0] && (
             <button className="dog-lead-btn" onClick={() => open(d.id)} aria-label={`${dogName(d)}: open their page`}>
-              <img className="dog-lead" src={d.photos[0]} alt="" />
+              <img loading="lazy" className="dog-lead" src={d.photos[0]} alt="" />
             </button>
           )}
           {d.photos.length > 1 && (
             <div className="dog-strip">
               {d.photos.slice(1).map((src, n) => (
-                <img key={n} src={src} alt="" />
+                <img loading="lazy" key={n} src={src} alt="" />
               ))}
             </div>
           )}
@@ -251,7 +251,7 @@ export default function Dogs({
                   {d.company.map((c) => {
                     const other = byId.get(c.id);
                     const label = other?.name ?? c.name ?? dogNumber(c.number);
-                    const face = other?.photos[0] ? <img src={other.photos[0]} alt="" /> : <div className="company-blank">🐾</div>;
+                    const face = other?.photos[0] ? <img loading="lazy" src={other.photos[0]} alt="" /> : <div className="company-blank">🐾</div>;
                     const caption = (
                       <>
                         <span className="company-name">{label}</span>
@@ -284,7 +284,7 @@ export default function Dogs({
                     return (
                       <div key={l.id} className="lookalike">
                         {other?.photos[0] ? (
-                          <img src={other.photos[0]} alt="" />
+                          <img loading="lazy" src={other.photos[0]} alt="" />
                         ) : (
                           <div className="lookalike-blank">🐾</div>
                         )}

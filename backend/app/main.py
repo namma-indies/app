@@ -35,6 +35,7 @@ from app.routes.sighting import router as sighting_router
 from app.routes.places import router as places_router
 from app.routes.stats import router as stats_router
 from app.routes.map import router as map_router
+from app.routes.unmatched import router as unmatched_router
 from app.routes.match import router as match_router
 from app.routes.moderation import router as moderation_router
 from app.routes.grievances import router as grievances_router
@@ -47,6 +48,7 @@ from app.routes.voice_notes import router as voice_notes_router
 from app.describe import router as describe_router
 from app.note_language import router as note_language_router
 from app.name_privacy import router as name_privacy_router
+from app.shared_photos import router as shared_photos_router
 from app.capture_jobs import router as capture_jobs_router
 from app.transcription_jobs import router as transcription_jobs_router
 from app.suggestions import (consumer as suggestion_consumer, router as suggestions_router,
@@ -174,6 +176,7 @@ app.include_router(account_router)
 app.include_router(blocks_router)
 app.include_router(sighting_router)
 app.include_router(map_router)
+app.include_router(unmatched_router)
 app.include_router(stats_router)
 app.include_router(places_router)
 app.include_router(match_router)
@@ -193,6 +196,7 @@ app.include_router(voice_notes_router)
 app.include_router(describe_router)
 app.include_router(note_language_router)
 app.include_router(name_privacy_router)
+app.include_router(shared_photos_router)
 
 
 @app.get("/.well-known/apple-app-site-association")

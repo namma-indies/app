@@ -96,7 +96,8 @@ describe("Recognised", () => {
     // Earlier photograph on the left, whichever of the two is "yours".
     const photos = [...document.querySelectorAll(".recognised-side img")].map((i) => i.getAttribute("src"));
     expect(photos).toEqual(["https://x.test/then.webp", "https://x.test/now.webp"]);
-    expect(haptic).toHaveBeenCalledWith("filled");
+    // Fired by an effect, which can run after the card is already on screen.
+    await waitFor(() => expect(haptic).toHaveBeenCalledWith("filled"));
   });
 
   it("names whoever took the other photograph, and never calls a cat a dog", async () => {
