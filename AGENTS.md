@@ -101,6 +101,7 @@ hash is of the stored WebP, not the upload, so it can be backfilled — the
 | `GET /dex` | **my** sightings, with full-resolution originals for the gallery |
 | `GET /map` | the **cohort's** sightings as pins, thumbnails only, optional `bbox` |
 | `GET /dogs` | identified individuals, one card each, with ranked look-alikes |
+| `GET /unmatched` | sightings with no individual yet, for My street: cell and day only for other people's |
 | `GET /sighting/{id}/match` · `POST /proposal/{id}` | candidates, and the human verdict on them |
 | `GET /me` | who the session is, and whether they moderate |
 | `POST /sighting/{id}/report` | flag a sighting; it leaves the shared surfaces at once |
