@@ -652,6 +652,10 @@ class Settings(BaseSettings):
     # and requests the route turns away (4xx) are refunded.
     rl_upload_hour_times: int = Field(default=60, ge=1, le=10000)
     rl_upload_day_times: int = Field(default=200, ge=1, le=100000)
+    # How much of the two above a bulk add of old photos may use. Keep these
+    # lower: the difference is what stays free for live sightings.
+    rl_import_hour_times: int = Field(default=40, ge=1, le=10000)
+    rl_import_day_times: int = Field(default=150, ge=1, le=100000)
     # Per source address (IPv6: per /64) and for the whole service, across
     # every guarded door. Generous: one carrier NAT is many field testers.
     rl_upload_ip_hour_times: int = Field(default=600, ge=1)
