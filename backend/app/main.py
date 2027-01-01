@@ -17,6 +17,7 @@ from app.deps import get_storage
 from app.logprivacy import PlaceSearchAccessFilter
 from app.static import FrontendStaticFiles
 from app.routes.auth import router as auth_router
+from app.routes.imports import router as imports_router
 from app.routes.health import router as health_router
 from app.operational_errors import ErrorCaptureMiddleware, errors, flush_loop
 from app.routes.store_review import router as store_review_router
@@ -177,6 +178,7 @@ app.include_router(moderation_router)
 app.include_router(grievances_router)
 app.include_router(screening_router)
 app.include_router(photo_metadata_router)
+app.include_router(imports_router)
 app.include_router(media_jobs_router)
 app.include_router(capture_router)
 app.include_router(social_router)

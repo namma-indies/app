@@ -109,6 +109,30 @@ export async function chooseFromGalleryIfNative(): Promise<File | null> {
 }
 
 /**
+ * Opens the native camera roll for many photos at once (src/oldPhotos). Null on
+ * web; empty if the picker was dismissed. Each photo is read only when its
+ * function is called, so a hundred are never in memory together.
+ */
+export async function choosePhotosIfNative(limit: number): Promise<(() => Promise<File | null>)[] | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+
+  const { Camera, MediaTypeSelection } = await import("@capacitor/camera");
+
+  try {
+    const { results } = await Camera.chooseFromGallery({
+      mediaType: MediaTypeSelection.Photo,
+      allowMultipleSelection: true,
+      limit,
+      quality: 100, // As above: re-encoding is what strips the EXIF.
+    });
+    return (results ?? []).map((media) => () => fileFrom(media.webPath, "import"));
+  } catch (err) {
+    if (isCancellation(err)) return [];
+    throw err;
+  }
+}
+
+/**
  * Opens the native video camera. Returns null on web (caller falls back to the
  * file-input flow) or if the user cancels.
  *

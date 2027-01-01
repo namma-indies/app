@@ -22,6 +22,7 @@ import { forgetNoteLanguage } from "./components/NoteLanguagePicker";
 import { API_BASE } from "./apiBase";
 import { listenForAuthLinks } from "./deepLink";
 import { rememberSignedIn, wasSignedIn } from "./lastSession";
+import { sendOldPhotos, startOldPhotos } from "./oldPhotos/uploader";
 import mark from "./assets/mark.svg";
 
 type Tab = "capture" | "dex" | "admin";
@@ -89,6 +90,8 @@ export default function App() {
       setOnUnauthorized(null);
     };
   }, []);
+
+  useEffect(() => startOldPhotos(() => setUnauthorized(true)), []);
 
   // One-time auth probe so the invite-needed state shows immediately on
   // load, rather than only after the user tries to submit or view the dex.
@@ -335,6 +338,7 @@ export default function App() {
           window.dispatchEvent(new Event(CONSENT_ACCEPTED_EVENT));
           reprobeAuth(false);
           void flush();
+          void sendOldPhotos();
         }}
           onSignOut={() => void signOut()} onDeleteAccount={() => setDeletingAccount(true)}
           onUnauthorized={() => { setNeedsConsent(false); setUnauthorized(true); }} />
