@@ -38,7 +38,7 @@ from app.aggregates import countable_sighting, visible_to
 from app.auth.deps import require_observer
 from app.deps import get_conn, get_storage
 from app.name_privacy import shown_name
-from app.photos import thumb_key
+from app.shared_photos import thumb_urls
 from app.storage.s3 import S3Storage
 
 router = APIRouter()
@@ -120,7 +120,11 @@ async def get_recognised(
             "recognised_at": recognised_at[individual_id],
             "yours": {"id": str(yours["id"]), "captured_at": yours["captured_at"], "_key": yours["s3_key"]},
             "other": {
-                "captured_at": other["captured_at"],
+                # Someone else's: the day, as on the animal's page. Midday rather
+                # than a bare date because installed apps read a moment here,
+                # and only ever show the day of it.
+                "captured_at": other["captured_at"] if other["observer_id"] == observer_id
+                else other["captured_at"].astimezone(timezone.utc).replace(hour=12, minute=0, second=0, microsecond=0),
                 "mine": other["observer_id"] == observer_id,
                 # Named as the card and the map name them; never for your own.
                 "observer": None if other["observer_id"] == observer_id else other["display_name"],
@@ -136,7 +140,7 @@ async def get_recognised(
     shown = cards[:MAX_SHOWN]
     sides = [side for c in shown for side in (c["yours"], c["other"])]
     with_photo = [side for side in sides if side["_key"]]
-    urls = await storage.urls([thumb_key(side["_key"]) for side in with_photo])
+    urls = await thumb_urls(storage, [(side["_key"], side.get("mine", True)) for side in with_photo])
     for side in sides:
         side["thumb_url"] = None
     for side, url in zip(with_photo, urls):

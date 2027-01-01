@@ -120,7 +120,7 @@ export default function MyStreet({ own, onUnauthorized }: { own: Sighting[]; onU
         <div className="street-grid">
           {dogs.map((d) => (
             <button key={d.id} className="street-dog" onClick={() => setOpenId(d.id)} aria-label={`${dogName(d)}: open their page`}>
-              {d.photos[0] ? <img src={d.photos[0]} alt="" /> : <div className="recognised-blank">🐾</div>}
+              {d.photos[0] ? <img loading="lazy" src={d.photos[0]} alt="" /> : <div className="recognised-blank">🐾</div>}
               <span className="street-name">{dogName(d)}</span>
               <span className="street-line">last seen {day(d.last_seen)}<br />{whereAround(here, d)}</span>
             </button>
@@ -136,7 +136,7 @@ export default function MyStreet({ own, onUnauthorized }: { own: Sighting[]; onU
           <div className="dog-sightings">
             {unmatched.map((s, n) => (
               <figure key={n} className={s.mine ? "dog-sighting mine" : "dog-sighting"}>
-                {s.thumb_url ? <img src={s.thumb_url} alt={`${speciesNoun(s.species)} sighting`} /> : <div className="recognised-blank">🐾</div>}
+                {s.thumb_url ? <img loading="lazy" src={s.thumb_url} alt={`${speciesNoun(s.species)} sighting`} /> : <div className="recognised-blank">🐾</div>}
                 <figcaption>{day(s.day)} · {s.mine ? "you" : s.observer ?? "someone else"}<br />{whereAround(here, s)}</figcaption>
               </figure>
             ))}
