@@ -1,0 +1,85 @@
+name: iOS simulator
+
+# Runs the app in an iPhone simulator on a hosted Mac, against a local server
+# with made-up data, and keeps pictures of the main screens. This is how someone without a Mac to hand (Claude's cloud threads included) sees
+# what a change looks like on iOS. No signing, no secrets, no live server.
+#
+# About half an hour, so it runs by itself only on changes to the iOS app
+# itself. For anything else, start it by hand on the branch.
+#
+# Free: this repository is public and macos-latest is a standard runner.
+# Results are public too, which is why the data is made up.
+on:
+  pull_request:
+    paths:
+      - "frontend/ios/**"
+      - "frontend/capacitor.config.ts"
+      - "scripts/dev-*"
+      - "backend/scripts/seed_dev.py"
+      - ".github/workflows/ios-simulator.yml"
+  workflow_dispatch:
+    inputs:
+      look:
+        description: Light or dark mode
+        type: choice
+        options: [light, dark]
+        default: light
+      video:
+        description: Record a video too (slower)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tour:
+    runs-on: macos-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      # The same Ruby setup as the iOS deploy, so `cap sync` runs CocoaPods the same way.
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: frontend/ios
+      - uses: actions/cache@v4
+        with:
+          path: frontend/ios/App/Pods
+          key: pods-${{ runner.os }}-${{ hashFiles('frontend/ios/App/Podfile', 'frontend/package-lock.json') }}
+      - uses: astral-sh/setup-uv@v3
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/indiedex-dev/env
+          key: dev-services-${{ runner.os }}-${{ hashFiles('scripts/dev-stack.sh') }}
+      - name: Install Maestro
+        # Taps through the app. Pinned, and checked against the hash of the release.
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
+          echo "8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Stop the Mac indexing the files we make
+        run: sudo mdutil -a -i off
+      - name: Build, run and photograph the app
+        run: frontend/ios/simulator/run.sh "$RUNNER_TEMP/simulator" "${{ inputs.look || 'light' }}" "${{ inputs.video && 'video' || '' }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-simulator
+          path: ${{ runner.temp }}/simulator
+          retention-days: 14
