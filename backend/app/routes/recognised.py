@@ -37,6 +37,7 @@ from fastapi import APIRouter, Depends, Form, Response
 from app.aggregates import countable_sighting, visible_to
 from app.auth.deps import require_observer
 from app.deps import get_conn, get_storage
+from app.name_privacy import shown_name
 from app.photos import thumb_key
 from app.storage.s3 import S3Storage
 
@@ -82,7 +83,7 @@ async def get_recognised(
     rows = await conn.fetch(
         f"""
         SELECT s.id, s.individual_id, s.captured_at, s.observer_id, s.species,
-               o.display_name, i.number, i.name,
+               {shown_name('o')} AS display_name, i.number, i.name,
                (SELECT p.s3_key FROM photos p WHERE p.sighting_id = s.id
                  ORDER BY (p.id IS NOT DISTINCT FROM s.cover_photo_id) DESC, p.created_at, p.id
                  LIMIT 1) AS s3_key

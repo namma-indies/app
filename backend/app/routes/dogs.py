@@ -52,6 +52,7 @@ from app.config import settings
 from app.deps import get_conn, get_storage
 from app.embed import EMBED_DIM, MODEL_NAME
 from app.reid_recipe import ACTIVE_RECIPE
+from app.name_privacy import shown_name
 from app.photos import thumb_key
 from app.place_labels import labels_for
 from app.precision import resolve_precision
@@ -263,7 +264,7 @@ async def get_dog(
         raise HTTPException(404, "no such animal")
     rows = await conn.fetch(
         f"""
-        SELECT s.id, s.captured_at, s.observer_id, o.display_name,
+        SELECT s.id, s.captured_at, s.observer_id, {shown_name('o')} AS display_name,
                ST_Y(s.geog::geometry) AS lat, ST_X(s.geog::geometry) AS lng,
                (SELECT p.s3_key FROM photos p WHERE p.sighting_id = s.id
                  ORDER BY (p.id IS NOT DISTINCT FROM s.cover_photo_id) DESC, p.created_at, p.id
@@ -317,8 +318,9 @@ async def _cards(conn, storage: S3Storage, observer_id: UUID, *, only: UUID | No
             -- Who logged it, excluding the viewer. `/map` names the observer on
             -- every sighting that is not your own, so a dog card that only ever
             -- said "4 PEOPLE" would be strictly less informative than tapping
-            -- any one of that dog's pins. Same rule, same phrasing.
-            array_remove(array_agg(DISTINCT o.display_name)
+            -- any one of that dog's pins. Same rule, same phrasing. Someone who
+            -- hides their name is in `observer_count` and not in here.
+            array_remove(array_agg(DISTINCT {shown_name('o')})
                          FILTER (WHERE s.observer_id <> $1), NULL) AS observers
         FROM individuals i
         JOIN sightings s ON s.individual_id = i.id
