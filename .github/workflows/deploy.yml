@@ -32,6 +32,8 @@ on:
       - '.github/workflows/deploy-staging.yml'
       - '.github/workflows/deploy-ios.yml'
       - '.github/workflows/deploy-android.yml'
+      - '.github/workflows/release.yml'
+      - 'scripts/cut-release.sh'
       - 'deploy/deploy-staging.sh'
       - 'deploy/remote-staging.sh'
       - 'docker-compose.dev.yml'

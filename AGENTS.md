@@ -364,6 +364,13 @@ imported — a console script puts `.venv/bin` on `sys.path`, not the cwd.
 
 ---
 
+## Releasing the phone apps
+
+The **Release** workflow (Actions tab, or `gh api`; the command is at the top of
+`.github/workflows/release.yml`) tags `main` and sends iOS to TestFlight and
+Android to Play. There is no approval step after it starts, so start it only
+when a maintainer has asked for that release.
+
 ## Before deploying
 
 **`main` deploys straight to production.** `.github/workflows/deploy.yml` fires
