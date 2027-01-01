@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 vi.mock("../api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api")>()),
   getModerationQueue: vi.fn(),
+  getReportedNames: async () => ({ items: [] }),
   reviewSighting: vi.fn(),
   getFlaggedQueue: vi.fn(),
   ruleOnAnimal: vi.fn(),

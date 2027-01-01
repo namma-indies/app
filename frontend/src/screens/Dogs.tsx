@@ -250,7 +250,7 @@ export default function Dogs({
                 <div className="company-row">
                   {d.company.map((c) => {
                     const other = byId.get(c.id);
-                    const label = other?.name ?? dogNumber(c.number);
+                    const label = other?.name ?? c.name ?? dogNumber(c.number);
                     const face = other?.photos[0] ? <img src={other.photos[0]} alt="" /> : <div className="company-blank">🐾</div>;
                     const caption = (
                       <>

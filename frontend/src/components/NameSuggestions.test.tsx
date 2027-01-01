@@ -4,9 +4,9 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-vi.mock("../api", async (original) => ({ ...(await original<typeof import("../api")>()), getDog: vi.fn(), changeNames: vi.fn() }));
+vi.mock("../api", async (original) => ({ ...(await original<typeof import("../api")>()), getDog: vi.fn(), changeNames: vi.fn(), reportName: vi.fn() }));
 
-import { changeNames, getDog, type DogPage as Page, type SuggestedName } from "../api";
+import { changeNames, getDog, reportName, type DogPage as Page, type SuggestedName } from "../api";
 import DogPage from "../screens/DogPage";
 import { suggestedLine } from "./NameSuggestions";
 
@@ -32,15 +32,15 @@ describe("suggested names", () => {
     expect(screen.getByRole("heading", { name: "— NO. 003 —" })).toBeInTheDocument();
     expect(screen.getByText("suggested by you and Priya")).toBeInTheDocument();
     expect(screen.getByText("suggested by Ravi and someone else")).toBeInTheDocument();
-    expect(screen.getByText(/They stay NO. 003 until a name is settled/)).toBeInTheDocument();
+    expect(screen.getByText(/They stay NO. 003 until the person who has logged them over the most weeks/)).toBeInTheDocument();
     expect(screen.queryByText("remove")).not.toBeInTheDocument();
   });
 
   it("sends a suggestion and shows the list that comes back", async () => {
-    vi.mocked(changeNames).mockResolvedValue([kalu]);
+    vi.mocked(changeNames).mockResolvedValue({ name: null, suggested_names: [kalu] });
     await show({ suggested_names: [] });
     await userEvent.type(screen.getByLabelText("Suggest a name"), " Kalu {Enter}");
-    expect(changeNames).toHaveBeenCalledWith("d3", "suggest", "Kalu");
+    expect(changeNames).toHaveBeenCalledWith("d3", "suggest", "Kalu", undefined);
     expect(await screen.findByText("Kalu")).toBeInTheDocument();
     expect(screen.getByLabelText("Suggest a name")).toHaveValue("");
   });
@@ -54,22 +54,49 @@ describe("suggested names", () => {
   });
 
   it("takes back only your own", async () => {
-    vi.mocked(changeNames).mockResolvedValue([blackie]);
+    vi.mocked(changeNames).mockResolvedValue({ name: null, suggested_names: [blackie] });
     await show();
     expect(screen.queryByLabelText("Take back Blackie")).not.toBeInTheDocument();
     await userEvent.click(screen.getByLabelText("Take back Kalu"));
-    expect(changeNames).toHaveBeenCalledWith("d3", "withdraw", "Kalu");
+    expect(changeNames).toHaveBeenCalledWith("d3", "withdraw", "Kalu", undefined);
   });
 
-  it("lets a moderator remove one, after asking", async () => {
-    const ask = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
-    vi.stubGlobal("confirm", ask);
-    vi.mocked(changeNames).mockResolvedValue([kalu]);
+  it("lets a moderator remove one, with a reason", async () => {
+    vi.stubGlobal("prompt", vi.fn().mockReturnValueOnce(null).mockReturnValue(" An insult "));
+    vi.mocked(changeNames).mockResolvedValue({ name: null, suggested_names: [kalu] });
     await show({ can_remove_names: true });
     await userEvent.click(screen.getByLabelText("Remove Blackie for everyone"));
     expect(changeNames).not.toHaveBeenCalled();
     await userEvent.click(screen.getByLabelText("Remove Blackie for everyone"));
-    expect(changeNames).toHaveBeenCalledWith("d3", "remove", "Blackie");
+    expect(changeNames).toHaveBeenCalledWith("d3", "remove", "Blackie", "An insult");
+  });
+
+  it("lets whoever knows them best choose, and the name becomes the title", async () => {
+    vi.stubGlobal("confirm", () => true);
+    vi.mocked(changeNames).mockResolvedValue({ name: "Kalu", suggested_names: [blackie] });
+    await show({ settles_name: "knows_best" });
+    expect(screen.getByText(/so their name is yours to choose/)).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("Name them Kalu"));
+    expect(changeNames).toHaveBeenCalledWith("d3", "settle", "Kalu", undefined);
+    expect(await screen.findByRole("heading", { name: "Kalu" })).toBeInTheDocument();
+    expect(screen.getByText(/Their name is Kalu \(NO. 003\)/)).toBeInTheDocument();
+  });
+
+  it("sends a report about someone else's name, and says so", async () => {
+    vi.stubGlobal("prompt", vi.fn().mockReturnValueOnce(null).mockReturnValue(""));
+    await show({ name: "Raja" });
+    expect(screen.queryByLabelText("Report Kalu")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("Report Blackie"));
+    expect(reportName).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByLabelText("Report Blackie"));
+    expect(reportName).toHaveBeenCalledWith("d3", "Blackie", "");
+    expect(await screen.findByRole("status")).toHaveTextContent("A moderator will look at “Blackie”");
+    expect(screen.getByLabelText("Report Raja")).toBeInTheDocument();
+  });
+
+  it("offers nobody else the choice", async () => {
+    await show({ settles_name: null });
+    expect(screen.queryByLabelText("Name them Kalu")).not.toBeInTheDocument();
   });
 
   it("offers no box to someone who hasn't logged them", async () => {

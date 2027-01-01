@@ -1,12 +1,25 @@
-"""Names people suggest for an animal, before any of them is its name.
+"""Names people suggest for an animal, and who settles which one is theirs.
 
 `individual_names` (migration 0012) is a log: one row per claim, never
-overwritten. This module reads and appends the `proposed` ones. What turns a
-suggestion into the animal's name is deliberately not here: it is meant to
-follow from presence rather than from being first or most popular (#4, #55,
-#56), and that rule is not decided. Until it is, nothing writes an `active`
-row or `individuals.name`, and the animal keeps its number. The rule can be
-added later from what is kept: who suggested what, when, and their sightings.
+overwritten. Anyone who has logged an animal may suggest; that starts
+something and decides nothing.
+
+WHO SETTLES IT
+--------------
+The person who knows the animal best (#4, #56): whoever has logged it in the
+most different weeks, then on the most different days. Time spent, not
+uploads, because forty photographs in one afternoon say nothing about knowing
+a dog. It is worked out per animal on each read and never stored, so nobody
+carries it to a street they have never been to, and it passes by itself to
+someone who comes to know the animal better.
+
+Nobody holds it on one week's acquaintance (`MIN_WEEKS`), and a tie is
+nobody's: then a moderator may choose. Only whoever holds it may change a
+settled name, which is what "later changes need their okay" comes to.
+
+The chosen row becomes `active` and `individuals.name` caches it. The name it
+replaces becomes `superseded`, and is still listed as something people call
+the animal.
 
 WHOSE SUGGESTIONS SHOW
 ----------------------
@@ -35,6 +48,13 @@ from app.name_privacy import shown_name
 # names is ordinary, a list of ten from one person is noise.
 MAX_PER_PERSON = 3
 
+# Different weeks someone must have logged an animal in before it is theirs to
+# name.
+MIN_WEEKS = 2
+
+# Claims that stand: a name that was settled once and replaced is still one.
+OPEN = "('proposed','superseded')"
+
 
 def name_key(name: str) -> str:
     """Two spellings that differ only in case or spacing are one name."""
@@ -50,7 +70,7 @@ async def suggested_names(conn, ids: list[UUID], viewer: UUID) -> dict[UUID, lis
         FROM individual_names n
         JOIN individuals i ON i.id = n.individual_id
         JOIN observers o ON o.id = n.proposed_by
-        WHERE n.individual_id = ANY($1::uuid[]) AND n.status = 'proposed'
+        WHERE n.individual_id = ANY($1::uuid[]) AND n.status IN {OPEN}
           AND EXISTS (SELECT 1 FROM sightings s
                       WHERE s.individual_id = n.individual_id AND s.observer_id = n.proposed_by
                         AND {countable_sighting()} AND {visible_to('$2')})
@@ -74,6 +94,36 @@ async def suggested_names(conn, ids: list[UUID], viewer: UUID) -> dict[UUID, lis
         elif r["shown"]:
             entry["by"].append(r["shown"])
     return {iid: [{**e, "people": len(e["people"])} for e in names.values()] for iid, names in found.items()}
+
+
+async def best_known_by(conn, individual_id: UUID) -> UUID | None:
+    """The one person who knows this animal best, if there is one.
+
+    The same for every viewer, so it does not look at blocks: who may name an
+    animal cannot depend on who is asking.
+    """
+    local = "(s.captured_at AT TIME ZONE 'Asia/Kolkata')"
+    top = await conn.fetch(
+        f"""SELECT s.observer_id, count(DISTINCT date_trunc('week', {local})) AS weeks,
+                   count(DISTINCT {local}::date) AS days
+            FROM sightings s WHERE s.individual_id = $1 AND {countable_sighting()}
+            GROUP BY s.observer_id ORDER BY weeks DESC, days DESC LIMIT 2""", individual_id)
+    if not top or top[0]["weeks"] < MIN_WEEKS:
+        return None
+    if len(top) == 2 and (top[0]["weeks"], top[0]["days"]) == (top[1]["weeks"], top[1]["days"]):
+        return None
+    return top[0]["observer_id"]
+
+
+async def naming(conn, individual_id: UUID, viewer: UUID) -> dict:
+    """What this viewer may do about the animal's name. Who knows it best is
+    not named to anyone else: that would say who is where, week after week."""
+    moderator = bool(await conn.fetchval(
+        "SELECT trust_tier = 'moderator' AND NOT store_reviewer FROM observers WHERE id = $1", viewer))
+    best = await best_known_by(conn, individual_id)
+    return {"can_remove_names": moderator,
+            "settles_name": "knows_best" if best == viewer
+            else "moderator" if best is None and moderator else None}
 
 
 async def removed_keys(conn, ids: list[UUID]) -> dict[UUID, set[str]]:

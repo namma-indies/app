@@ -14,6 +14,7 @@ import { formatWhen } from "../formatWhen";
 import { speciesNoun, speciesWithArticle } from "../species";
 import { ModerationAlerts, ModerationAudit } from "../components/ModerationOperations";
 import Grievances from "../components/Grievances";
+import ReportedNames from "../components/ReportedNames";
 import { useReloadGuard } from "../update/reloadGuard";
 import HeldQueue from "./HeldQueue";
 
@@ -184,6 +185,7 @@ export default function Moderation({ onUnauthorized }: { onUnauthorized: () => v
         GRIEVANCES
       </button>
     </div>
+    {queue === "reported" && <ReportedNames onUnauthorized={onUnauthorized} />}
     </>
   );
 
