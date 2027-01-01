@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Plugins that live in the app itself, not in an npm package: before the bridge starts.
         registerPlugin(HapticCurvesPlugin.class);
+        registerPlugin(SharePicturePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

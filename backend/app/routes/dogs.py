@@ -41,10 +41,11 @@ cell centre, which needs area data that does not exist yet, plus the other two
 dials -- delaying recent sightings, and withholding identifying markings.
 """
 
+import asyncio
 import json
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.aggregates import countable_sighting, owner_active, screened, visible_to
 from app.auth.deps import require_observer
@@ -56,6 +57,7 @@ from app.photos import thumb_key
 from app.place_labels import labels_for
 from app.precision import resolve_precision
 from app.storage.s3 import S3Storage
+from app.x_client import prepare_image
 
 router = APIRouter()
 
@@ -294,6 +296,39 @@ async def get_dog(
             "thumb_url": urls.get(r["id"]),
         })
     return {**cards[0], "sightings": sightings}
+
+
+@router.get("/dogs/{individual_id}/share-photo/{sighting_id}")
+async def get_share_photo(
+    individual_id: UUID,
+    sighting_id: UUID,
+    observer_id: UUID = Depends(require_observer),
+    conn=Depends(get_conn),
+    storage: S3Storage = Depends(get_storage),
+):
+    """The photograph for a picture someone sends to people outside the app.
+
+    Your own photograph only: nobody else here has agreed to theirs leaving
+    it (issues #92, #93). The same sighting rules as the page, so a sighting
+    under review or held by screening cannot be sent on either.
+
+    Served from here rather than as a signed store URL because the card is
+    drawn on a canvas, which a picture from another origin would lock. Pixels
+    only, like a post to X: re-encoding drops any metadata.
+    """
+    key = await conn.fetchval(
+        f"""
+        SELECT p.s3_key FROM sightings s
+        JOIN photos p ON p.sighting_id = s.id
+        WHERE s.id = $1 AND s.individual_id = $2 AND s.observer_id = $3 AND {countable_sighting()}
+        ORDER BY (p.id IS NOT DISTINCT FROM s.cover_photo_id) DESC, p.created_at, p.id
+        LIMIT 1
+        """,
+        sighting_id, individual_id, observer_id)
+    if key is None:
+        raise HTTPException(404, "no such photograph of yours")
+    jpeg = await asyncio.to_thread(prepare_image, await storage.get(key))
+    return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
 
 
 async def _cards(conn, storage: S3Storage, observer_id: UUID, *, only: UUID | None = None) -> list[dict]:

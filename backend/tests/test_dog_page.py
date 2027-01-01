@@ -1,5 +1,8 @@
 """One animal's own page, and what it may say about other people's sightings."""
+import io
+
 import pytest
+from PIL import Image
 
 from app.ids import uuid7
 from app.security import issue_session
@@ -94,3 +97,30 @@ async def test_a_hidden_sighting_is_not_listed(authed_client):
     page = (await client.get(f"/dogs/{iid}")).json()
     assert {s["id"] for s in page["sightings"]} == {a, b}
     assert page["sighting_count"] == 2
+
+
+@pytest.mark.asyncio
+async def test_a_photo_to_share_is_your_own_and_carries_no_metadata(authed_client):
+    client, me = authed_client
+    priya = await _second_observer(client, "Priya")
+    client.cookies.set("session", issue_session(priya))
+    theirs = await _post(client)
+    client.cookies.set("session", issue_session(me))
+    mine = await _post(client)
+    iid = await _make_individual(client, [theirs, mine])
+    other_dog = await _make_individual(client, [await _post(client)])
+
+    res = await client.get(f"/dogs/{iid}/share-photo/{mine}")
+    assert res.status_code == 200 and res.headers["content-type"] == "image/jpeg"
+    img = Image.open(io.BytesIO(res.content))
+    assert len(img.getexif()) == 0 and not {"exif", "xmp", "icc_profile", "comment"} & set(img.info)
+
+    assert (await client.get(f"/dogs/{iid}/share-photo/{theirs}")).status_code == 404
+    assert (await client.get(f"/dogs/{other_dog}/share-photo/{mine}")).status_code == 404
+    await _sql(client, "UPDATE sightings SET review_status='pending' WHERE id=$1::uuid", mine)
+    assert (await client.get(f"/dogs/{iid}/share-photo/{mine}")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_a_photo_to_share_requires_auth(app_client):
+    assert (await app_client.get(f"/dogs/{uuid7()}/share-photo/{uuid7()}")).status_code == 401
