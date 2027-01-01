@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,7 +9,9 @@ vi.mock("../api", async (original) => ({ ...(await original<typeof import("../ap
 import { getDog, HttpError, type DogPage as Page, type DogPageSighting } from "../api";
 import DogPage from "./DogPage";
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+// The dates below are in 2026, and dates from another year are shown with it.
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-28T09:00:00Z") }); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); });
 
 function mine(day: string, over: Partial<DogPageSighting> = {}): DogPageSighting {
   return { id: `s-${day}`, mine: true, observer: null, captured_at: `${day}T12:15:00+05:30`, day,

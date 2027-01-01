@@ -1,0 +1,65 @@
+name: Release
+
+# Ships the phone apps without a laptop: tags main and starts both store
+# builds. It reaches testers with no further approval, so anyone who can start
+# a workflow here can release. Start it from the Actions tab, or with
+#
+#   gh api -X POST repos/namma-indies/app/actions/workflows/release.yml/dispatches \
+#     -f ref=main -f 'inputs[version]=1.5.0' -f 'inputs[notes]=What changed'
+#
+# Pushing a tag by hand still works exactly as before.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, like 1.5.0
+        required: true
+      notes:
+        description: What changed. Testers see this as "What to Test"
+        required: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.cut.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: cut
+        env:
+          VERSION: ${{ inputs.version }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          scripts/cut-release.sh "$VERSION" "$NOTES"
+          echo "tag=v${VERSION#v}" >> "$GITHUB_OUTPUT"
+
+  # GitHub does not start workflows for a tag that a workflow pushed, so each
+  # build is started by name on the tag. Separate jobs, so that "re-run failed
+  # jobs" never builds one of them twice.
+  start:
+    needs: tag
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [deploy-ios.yml, deploy-android.yml]
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: |
+          gh workflow run "${{ matrix.build }}" --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+          echo "Started ${{ matrix.build }} for $TAG" >> "$GITHUB_STEP_SUMMARY"
