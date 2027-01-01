@@ -57,8 +57,16 @@ def _guarded(request) -> str | None:
     return None
 
 
-def _upload_limits(kind: str, observer, client: str) -> list[tuple[str, Limit]]:
-    return [
+def _upload_limits(kind: str, observer, client: str, *, old_photos: bool = False) -> list[tuple[str, Limit]]:
+    # A bulk add of old photos says so in the address (?source=import), and
+    # spends a smaller allowance inside the ordinary one. What it can't touch is
+    # left for a dog seen on the street today. It only ever tightens: claiming
+    # to be an import buys nothing, and not claiming is the ordinary budget.
+    import_limits = [
+        (f"import:hour:{observer}", Limit(settings.rl_import_hour_times, 3600)),
+        (f"import:day:{observer}", Limit(settings.rl_import_day_times, 86400)),
+    ] if old_photos else []
+    return import_limits + [
         # Per account, per kind: voice notes have their own buckets so adding
         # a note to each photo does not halve how many photos fit in an hour.
         (f"{kind}:hour:{observer}", Limit(settings.rl_upload_hour_times, 3600)),
@@ -85,7 +93,8 @@ async def upload_guard(request, call_next):
         return await call_next(request)
     try:
         observer = await require_observer(request)
-        limits = _upload_limits(kind, observer, client_key(request))
+        limits = _upload_limits(kind, observer, client_key(request),
+                                old_photos=kind == "upload" and request.query_params.get("source") == "import")
         async with request.app.state.pool.acquire() as conn:
             try:
                 async with conn.transaction():

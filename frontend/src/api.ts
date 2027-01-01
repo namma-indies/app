@@ -226,6 +226,20 @@ export const NO_METADATA: PhotoMetadata = {
  * backend/app/routes/photo_metadata.py. */
 export const EXIF_HEAD_BYTES = 131_072;
 
+/** The same question as readPhotoMetadata, but it throws when it could not be
+ * asked. "The file says nothing" and "there was no signal" need different
+ * handling when a hundred photos are read at once. */
+export async function fetchPhotoMetadata(file: Blob): Promise<PhotoMetadata> {
+  const form = new FormData();
+  form.append("head", file.slice(0, EXIF_HEAD_BYTES), "head.jpg");
+  const res = await fetch(`${API_BASE}/photo/metadata`, {
+    method: "POST",
+    credentials: "include",
+    body: form,
+  });
+  return handle<PhotoMetadata>(res);
+}
+
 /** Ask the server what a camera-roll photo already knows about itself.
  *
  * Resolves to NO_METADATA rather than rejecting when the call fails: the
@@ -235,24 +249,11 @@ export const EXIF_HEAD_BYTES = 131_072;
  * the user picks photos into a void.
  */
 export async function readPhotoMetadata(file: Blob): Promise<PhotoMetadata> {
-  const form = new FormData();
-  form.append("head", file.slice(0, EXIF_HEAD_BYTES), "head.jpg");
-  let res: Response;
   try {
-    res = await fetch(`${API_BASE}/photo/metadata`, {
-      method: "POST",
-      credentials: "include",
-      body: form,
-    });
-  } catch {
-    return NO_METADATA;
-  }
-  if (res.status === 401) throw new UnauthorizedError();
-  if (res.status === 428) throw responseError(res);
-  if (!res.ok) return NO_METADATA;
-  try {
-    return (await res.json()) as PhotoMetadata;
-  } catch {
+    return await fetchPhotoMetadata(file);
+  } catch (err) {
+    if (err instanceof UnauthorizedError) throw err;
+    if (err instanceof HttpError && err.status === 428) throw err;
     return NO_METADATA;
   }
 }
