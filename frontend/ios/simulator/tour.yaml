@@ -42,7 +42,17 @@ appId: org.nammaindies.app
 - extendedWaitUntil:
     visible: "📖 INDIEDEX"
     timeout: 180000
-- tapOn: "📖 INDIEDEX"
+# ADMIN arrives a moment after the app opens and narrows the other tabs. On a
+# slow Mac the tap can still aim at where INDIEDEX was, which is now ADMIN, so
+# tap again until its screen is there.
+- repeat:
+    times: 4
+    while:
+      notVisible: "JOURNAL"
+    commands:
+      - tapOn: "📖 INDIEDEX"
+      - waitForAnimationToEnd:
+          timeout: 15000
 - extendedWaitUntil:
     visible: "JOURNAL"
     timeout: 180000
