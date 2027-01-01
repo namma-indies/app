@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getDog, HttpError, UnauthorizedError, type DogPage as Page, type DogPageSighting } from "../api";
 import { apart } from "../components/Recognised";
+import ShareDog from "../components/ShareDog";
 import { dogName, dogNumber, dogTitle } from "../dogLabel";
 import { formatDay, formatDayRange, formatWhen } from "../formatWhen";
 import { speciesNoun } from "../species";
@@ -47,11 +48,13 @@ export default function DogPage({
 }) {
   const [page, setPage] = useState<Page | null>(null);
   const [failed, setFailed] = useState<"missing" | "error" | null>(null);
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     let gone = false;
     setPage(null);
     setFailed(null);
+    setSharing(false);
     getDog(id)
       .then((p) => { if (!gone) setPage(p); })
       .catch((err) => {
@@ -74,6 +77,8 @@ export default function DogPage({
   const first = pictured[pictured.length - 1];
   const thenAndNow = latest && first && latest !== first && latest.day !== first.day;
   const noun = speciesNoun(page.species);
+  // Only your own photographs go out on a picture (see ShareDog).
+  const canShare = pictured.some((s) => s.mine && s.id);
 
   return (
     <article className="dog-page" aria-label={dogName(page)}>
@@ -94,6 +99,9 @@ export default function DogPage({
           </div>
         )}
       </div>
+
+      {canShare && <button className="btn btn-secondary dog-share" onClick={() => setSharing(true)}>SHARE THIS {noun.toUpperCase()}</button>}
+      {sharing && <ShareDog page={page} onClose={() => setSharing(false)} onUnauthorized={onUnauthorized} />}
 
       {thenAndNow && (
         <section className="dog-section">

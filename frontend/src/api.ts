@@ -642,6 +642,18 @@ export async function getDog(id: string): Promise<DogPage> {
   return handle<DogPage>(res);
 }
 
+/** Your own photograph of this animal, full size and without metadata, to put
+ * on a picture you send. 404 for anyone else's. */
+export async function getSharePhoto(dogId: string, sightingId: string): Promise<Blob> {
+  const res = await fetch(
+    `${API_BASE}/dogs/${encodeURIComponent(dogId)}/share-photo/${encodeURIComponent(sightingId)}`,
+    { credentials: "include" },
+  );
+  if (res.status === 401) throw new UnauthorizedError();
+  if (!res.ok) throw responseError(res);
+  return res.blob();
+}
+
 export async function getDogs(): Promise<DogsResponse> {
   const res = await fetch(`${API_BASE}/dogs`, { credentials: "include" });
   return handle<DogsResponse>(res);
