@@ -29,6 +29,7 @@ from app.detect_reid import DETECTOR_NAME
 from app.ids import uuid7
 from app.moderation_ops import SEVERE_REASONS, action_reason, apply_sighting_action, record_action, report_clock
 from app.moderator_alerts import alert_moderators, delivery_configured, mail_status, recipients
+from app.name_privacy import shown_name, staff_name
 from app.photos import thumb_key
 from app.ratelimit import Limit, check
 from app.security import email_hash
@@ -63,7 +64,7 @@ async def me(observer_id: UUID = Depends(require_observer), conn=Depends(get_con
     endpoint checks the tier itself, because a client-side flag is a suggestion.
     """
     row = await conn.fetchrow(
-        "SELECT display_name, trust_tier, store_reviewer, social_consent, x_handle, note_language, name_hidden FROM observers WHERE id = $1",
+        f"SELECT {staff_name('o')} AS display_name, {shown_name('o')} AS shown_name, public_name, trust_tier, store_reviewer, social_consent, x_handle, note_language, name_hidden FROM observers o WHERE id = $1",
         observer_id,
     )
     if row is None:
@@ -71,6 +72,10 @@ async def me(observer_id: UUID = Depends(require_observer), conn=Depends(get_con
     return {
         "id": str(observer_id),
         "display_name": row["display_name"],
+        # What other people see; null is "someone" (app/name_privacy.py). And the
+        # name they chose, null until they have: the app asks.
+        "shown_name": row["shown_name"],
+        "public_name": row["public_name"],
         # Their own choice to keep it from other people (app/name_privacy.py).
         "name_hidden": row["name_hidden"],
         "is_moderator": row["trust_tier"] == "moderator" and not row["store_reviewer"],
@@ -206,7 +211,7 @@ async def moderation_queue(
                s.review_status,
                s.reviewed_at,
                s.species,
-               o.display_name AS observer,
+               {staff_name('o')} AS observer,
                s.observer_id,
                o.banned_at IS NOT NULL AS observer_banned,
                count(r.*) AS report_count,
@@ -231,7 +236,7 @@ async def moderation_queue(
           -- everyone else, not the concern from the moderators.
           AND {owner_not_leaving('s')}
         GROUP BY s.id, s.captured_at, s.review_status, s.reviewed_at, s.species,
-                 o.display_name, o.banned_at, p.s3_key
+                 o.id, p.s3_key
         -- A ruling resolves the capture's open report rows atomically.
         -- A later report reopens its row, with a fresh response clock.
         ORDER BY (min(r.severe_at) IS NOT NULL) DESC,
@@ -344,7 +349,7 @@ async def animal_queue(
                s.captured_at,
                s.date_precision,
                s.animal_confidence,
-               o.display_name AS observer,
+               {staff_name('o')} AS observer,
                pd.dog, pd.cat, pd.s3_key
         FROM sightings s
         LEFT JOIN observers o ON o.id = s.observer_id
@@ -533,7 +538,7 @@ async def unban(observer_id: UUID, body: BanBody, moderator_id: UUID = Depends(r
 @router.get("/moderation/audit")
 async def audit_log(before: UUID | None = None, _mod: UUID = Depends(require_moderator), conn=Depends(get_conn)):
     rows = await conn.fetch(
-        "SELECT a.*, o.display_name AS moderator FROM moderation_actions a "
+        f"SELECT a.*, {staff_name('o')} AS moderator FROM moderation_actions a "
         "LEFT JOIN observers o ON o.id=a.moderator_id "
         "WHERE ($1::uuid IS NULL OR (a.created_at,a.id) < "
         "(SELECT created_at,id FROM moderation_actions WHERE id=$1)) "
