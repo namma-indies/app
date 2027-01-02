@@ -43,7 +43,7 @@ async def get_unmatched(
 ):
     rows = await conn.fetch(
         f"""
-        SELECT s.captured_at, s.species, s.observer_id, {shown_name('o')} AS display_name,
+        SELECT s.captured_at, s.date_precision, s.species, s.observer_id, {shown_name('o')} AS display_name,
                ST_Y(s.geog::geometry) AS lat, ST_X(s.geog::geometry) AS lng,
                (SELECT p.s3_key FROM photos p WHERE p.sighting_id = s.id
                  ORDER BY (p.id IS NOT DISTINCT FROM s.cover_photo_id) DESC, p.created_at, p.id
@@ -68,6 +68,7 @@ async def get_unmatched(
             "mine": mine,
             "observer": None if mine else r["display_name"],
             "day": r["captured_at"].date().isoformat(),
+            "date_precision": r["date_precision"],
             "species": r["species"],
             "thumb_url": next(urls) if r["s3_key"] else None,
             "lat": where.lat,

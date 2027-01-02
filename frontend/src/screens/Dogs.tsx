@@ -224,7 +224,7 @@ export default function Dogs({
             <div className="line">
               {seenLine(d)}
               <br />
-              {formatDayRange(d.first_seen, d.last_seen)}
+              {formatDayRange(d.first_seen, d.last_seen, undefined, d.first_seen_precision, d.last_seen_precision)}
               <br />
               {whereLine(d)}
             </div>

@@ -32,7 +32,7 @@ import VoiceNote, { canRecordVoice, voiceNotesEnabled } from "../components/Voic
 import NoteLanguagePicker, { useNoteLanguage } from "../components/NoteLanguagePicker";
 import type { NoteLanguage } from "../api";
 import { CONDITION_OPTIONS, EAR_NOTCH_OPTIONS, SEX_OPTIONS } from "../detailOptions";
-import { formatWhen } from "../formatWhen";
+import { formatTaken } from "../formatWhen";
 import { useReloadGuard } from "../update/reloadGuard";
 import { CONSENT_ACCEPTED_EVENT } from "../consentEvents";
 
@@ -567,6 +567,7 @@ export default function Capture() {
       geo_accuracy_m: accuracy,
       geo_source: geoSource,
       captured_at: capturedAt,
+      date_precision: origin?.date_precision,
       note: note || undefined,
       share_with_team: canShare && shareWithTeam ? true : undefined,
       sex: multiAnimal ? undefined : sex || undefined,
@@ -731,7 +732,7 @@ export default function Capture() {
           {origin && (
             <p className="hint import-badge">
               from your photos ·{" "}
-              {formatWhen(origin.captured_at)}
+              {formatTaken(origin.captured_at, origin.date_precision)}
               {origin.geo_source === "none" ? " · no place" : ""}
             </p>
           )}

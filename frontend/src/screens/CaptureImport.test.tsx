@@ -168,7 +168,7 @@ describe("gallery clips", () => {
     expect(screen.getByText("ABOUT THIS CLIP")).toBeInTheDocument();
     expect(screen.getByLabelText(/roughly when/)).toHaveValue("");
     await userEvent.click(screen.getByText("Add without a place"));
-    expect(screen.getByRole("alert")).toHaveTextContent("rough date and time");
+    expect(screen.getByRole("alert")).toHaveTextContent("even a rough one");
     expect(enqueue).not.toHaveBeenCalled();
     await confirmTime();
     expect(container.querySelector("video")).toHaveAttribute("src", `blob:${name}`);
@@ -425,7 +425,7 @@ describe("camera-roll import: the photo's own date and place", () => {
 
     await userEvent.click(screen.getByText("Add without a place"));
 
-    expect(screen.getByText(/rough date and time/)).toBeInTheDocument();
+    expect(screen.getByText(/even a rough one/)).toBeInTheDocument();
     expect(enqueue).not.toHaveBeenCalled();
   });
 
@@ -642,7 +642,7 @@ describe("the shutter on a computer is a file picker (#22)", () => {
     await pick("stripped.jpg");
     expect(await screen.findByLabelText(/roughly when/)).toHaveValue("");
     await userEvent.click(screen.getByText("Add without a place"));
-    expect(screen.getByRole("alert")).toHaveTextContent("rough date and time");
+    expect(screen.getByRole("alert")).toHaveTextContent("even a rough one");
     expect(screen.queryByText("LOG IT")).not.toBeInTheDocument();
   });
 

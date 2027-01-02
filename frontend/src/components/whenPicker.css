@@ -1,0 +1,7 @@
+/* When was it taken, as exactly as you know (components/WhenPicker.tsx). */
+.when-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; width: 100%; }
+.when-picker select, .when-picker input {
+  flex: 1 1 7rem; min-width: 0; font: inherit; padding: 0.5rem;
+  border: 2px solid var(--line); border-radius: 3px; background: var(--frame); color: var(--ink);
+}
+.when-picker > label + select { flex-basis: 70%; }

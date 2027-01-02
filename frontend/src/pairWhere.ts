@@ -1,4 +1,5 @@
-import type { PairLocation, Proposal } from "./api";
+import type { MatchSide, PairLocation, Proposal } from "./api";
+import { dayKnown, formatTakenDay } from "./formatWhen";
 
 /** What a match pair card says about where and when its two sightings were
  * taken. Pure, so the wording is tested without a map.
@@ -21,10 +22,15 @@ function wholeDays(a: string, b: string): number | null {
   return Math.round(Math.abs(tb - ta) / 86_400_000);
 }
 
+/** One side's date. A day as the server wrote it; anything rougher in words. */
+export function sideDate(side: Pick<MatchSide, "date" | "date_precision">): string {
+  return dayKnown(side.date_precision) ? side.date : formatTakenDay(`${side.date}T12:00:00`, side.date_precision);
+}
+
 export function whenText(p: Proposal): string {
-  const days = wholeDays(p.a.date, p.b.date);
+  const days = dayKnown(p.a.date_precision) && dayKnown(p.b.date_precision) ? wholeDays(p.a.date, p.b.date) : null;
   const gap = days === null ? "" : days === 0 ? " · same day" : ` · ${days} day${days === 1 ? "" : "s"} apart`;
-  return `${p.a.date} and ${p.b.date}${gap}`;
+  return `${sideDate(p.a)} and ${sideDate(p.b)}${gap}`;
 }
 
 function cellKm(loc: PairLocation): string {

@@ -101,6 +101,7 @@ async def get_map(
         SELECT DISTINCT ON (s.id)
             s.id,
             s.captured_at,
+            s.date_precision,
             ST_Y(s.geog::geometry) AS lat,
             ST_X(s.geog::geometry) AS lng,
             s.geo_accuracy_m,
@@ -203,6 +204,7 @@ async def get_map(
             {
                 "id": str(row["id"]),
                 "captured_at": row["captured_at"],
+                "date_precision": row["date_precision"],
                 "lat": where.lat if where else None,
                 "lng": where.lng if where else None,
                 # Withheld along with the coordinate. A 6 m accuracy beside a

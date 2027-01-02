@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { UnauthorizedError } from "../api";
+import type { GivenDate } from "../capture/roughDate";
 import { resolveCapturedAt } from "../capture/importOrigin";
 import { choosePhotosIfNative, isNative } from "../capture/takePhoto";
 import LocationPicker from "../components/LocationPicker";
-import { formatDay, formatWhen } from "../formatWhen";
+import WhenPicker from "../components/WhenPicker";
+import { formatTakenDay, formatWhen } from "../formatWhen";
 import { useReloadGuard } from "../update/reloadGuard";
 import { copyPhotos, MAX_PER_PICK, readDetails, refreshOwner, type Picked, type PhotoSource } from "./intake";
 import {
@@ -44,7 +46,7 @@ function MissingSection({ title, hint, photos, children }: {
     const byDay = new Map<string, OldPhoto[]>();
     for (const photo of [...photos].sort((a, b) => (takenAt(a) ?? "").localeCompare(takenAt(b) ?? ""))) {
       const at = takenAt(photo);
-      const day = at ? formatDay(at) : "";
+      const day = at ? formatTakenDay(at, photo.when?.precision) : "";
       byDay.set(day, [...(byDay.get(day) ?? []), photo]);
     }
     return [...byDay];
@@ -94,19 +96,19 @@ function MissingSection({ title, hint, photos, children }: {
 }
 
 function WhenForm({ chosen }: { chosen: string[] }) {
-  const [when, setWhen] = useState("");
+  const [when, setWhen] = useState<GivenDate | null>(null);
   const [error, setError] = useState<string | null>(null);
   function save() {
-    const at = resolveCapturedAt(when, null);
-    if (!at) { setError("Please give a date and time."); return; }
+    const at = when && resolveCapturedAt(when.local, null);
+    if (!at) { setError("Please give a date, even a rough one."); return; }
     if (Date.parse(at) > Date.now()) { setError("Please choose a time that isn't in the future."); return; }
     setError(null);
-    void updatePhotos(chosen, { when });
+    void updatePhotos(chosen, { when: when! });
   }
   return (
     <>
-      <input type="datetime-local" aria-label="When were these taken?" value={when}
-        onChange={(e) => { setWhen(e.target.value); setError(null); }} />
+      <WhenPicker id="old-when" label="When were these taken?" kind="month"
+        onChange={(given) => { setWhen(given); setError(null); }} />
       <button type="button" className="btn btn-primary" disabled={!chosen.length || !when} onClick={save}>
         {chosen.length ? `Set for ${count(chosen.length)}` : "Tap photos first"}
       </button>
@@ -288,7 +290,7 @@ export default function OldPhotos() {
 
             {undated.length > 0 && (
               <MissingSection title={`No date (${undated.length})`} photos={undated}
-                hint="These don't say when they were taken. Tap the ones from the same time and give it once.">
+                hint="These don't say when they were taken. Tap the ones from the same time and give it once. Roughly is fine.">
                 {(chosen) => <WhenForm chosen={chosen} />}
               </MissingSection>
             )}
@@ -317,7 +319,7 @@ export default function OldPhotos() {
                       <Thumb photo={photo} />
                       <button type="button" className="thumb-remove" aria-label={`Leave out photo from ${formatWhen(takenAt(photo)!)}`}
                         onClick={() => void removePhotos([photo.id])}>×</button>
-                      <span>{formatDay(takenAt(photo)!)}{hasPlace(photo) ? "" : " · no place"}</span>
+                      <span>{formatTakenDay(takenAt(photo)!, photo.when?.precision)}{hasPlace(photo) ? "" : " · no place"}</span>
                     </div>
                   ))}
                 </div>
