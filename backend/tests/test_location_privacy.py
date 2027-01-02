@@ -19,6 +19,7 @@ from app.matching import find_candidates
 from app.precision import _M_PER_DEG_LAT, coarsen
 from app.social import area_name
 from tests.test_matching import _observer, _sighting, _unit
+from tests.real_ids import real_ids
 
 BLR = (12.9716, 77.5946)
 # The default cell, and a larger one: the re-ID slack has to follow the cell
@@ -195,7 +196,7 @@ async def test_match_gives_the_owner_candidates_but_no_distance(authed_client):
     own = await _embedded_sighting(client, mine, vec, *BLR)
     theirs = await _embedded_sighting(client, theirs_oid, vec, BLR[0] + 0.001, BLR[1])
 
-    body = (await client.get(f"/sighting/{own}/match")).json()
+    body = real_ids((await client.get(f"/sighting/{own}/match")).json())
 
     assert [c["sighting_id"] for c in body["candidates"]] == [str(theirs)]
     assert all("distance_m" not in c for c in body["candidates"])
@@ -276,7 +277,7 @@ async def test_proposals_pair_two_uploads_in_one_cell_alike(authed_client):
 
     pairs = {
         frozenset((p["a"]["sighting_id"], p["b"]["sighting_id"]))
-        for p in (await client.get("/proposals")).json()["proposals"]
+        for p in real_ids((await client.get("/proposals")).json())["proposals"]
     }
     with_earlier = {frozenset((str(q), str(earlier))) in pairs for q in (near, far)}
 

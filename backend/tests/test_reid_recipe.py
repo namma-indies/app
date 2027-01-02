@@ -14,6 +14,7 @@ from app.reid_recipe import ACTIVE_RECIPE, RECIPES, validate_recipe_versions
 from app.routes.sighting import _save_mean_vector
 from gpu_worker.inference import preprocessing_identity
 from scripts import backfill_embeddings as backfill
+from tests.real_ids import real_ids
 
 
 def unit(seed):
@@ -115,7 +116,7 @@ async def test_only_inactive_vectors_are_pending_and_cannot_match(authed_client,
         await cached(conn, query, v, embed.MODEL_NAME, ACTIVE_RECIPE)
         out = await resolve(conn, query)
         assert out.status == "unmatched" and not out.candidates and not out.proposal_ids
-    body = (await client.get(f"/sighting/{query}/match")).json()
+    body = real_ids((await client.get(f"/sighting/{query}/match")).json())
     assert body["status"] == "pending"
     assert body["candidates"] == body["proposals"] == []
 

@@ -10,6 +10,7 @@ from app.auth.email_login import absorb_passcode_observers
 from app.ids import uuid7
 from tests import social_fixtures as fx
 from tests.test_erasure import _as, _mentions, _pool, _rich_world
+from tests.real_ids import real_ids
 
 APP = Path(__file__).resolve().parent.parent / "app"
 
@@ -27,7 +28,7 @@ async def _seen_by(client, viewer, dog):
     for path in ("/map", "/dogs", f"/dogs/{dog}", "/recognised", "/proposals", "/dex", "/blocks"):
         r = await client.get(path)
         assert r.status_code == 200, path
-        out[path] = r.json()
+        out[path] = real_ids(r.json())
     return out
 
 

@@ -6,6 +6,7 @@ import pytest
 from app.embed import EMBED_DIM, MODEL_NAME
 from app.ids import uuid7
 from app.matching import _to_pgvector, resolve_sighting
+from tests.real_ids import real_ids
 
 
 def unit(seed):
@@ -70,7 +71,7 @@ async def test_mean_probe_records_all_views_and_the_nonfirst_gallery_instance(au
         # A later embedding must not silently become evidence for this score.
         await photo(conn, query, "later-query-view.webp", unit(3))
 
-    got = (await client.get("/proposals")).json()["proposals"]
+    got = real_ids((await client.get("/proposals")).json())["proposals"]
     assert len(got) == 1
     a, b = got[0]["a"], got[0]["b"]
     assert [p["photo_id"] for p in a["photos"]] == [str(pid) for pid in query_photos]
@@ -94,7 +95,7 @@ async def test_old_proposal_keeps_earliest_photo_fallback(authed_client):
         first_b = await photo(conn, b, "old-gallery-first.webp")
         await photo(conn, b, "old-gallery-second.webp")
         await proposal(conn, a, b)
-    got = (await client.get("/proposals")).json()["proposals"][0]
+    got = real_ids((await client.get("/proposals")).json())["proposals"][0]
     assert got["a"]["photo_id"] == str(first_a)
     assert got["b"]["photo_id"] == str(first_b)
     assert got["b"]["matched"] is False
@@ -112,7 +113,7 @@ async def test_deleted_gallery_evidence_falls_back_without_deleting_the_proposal
         best = await photo(conn, b, "gallery-best.webp")
         pid = await proposal(conn, a, b, matched_photo_id=best, query_photo_ids=[query])
         await conn.execute("DELETE FROM photos WHERE id=$1", best)
-    got = (await client.get("/proposals")).json()["proposals"][0]
+    got = real_ids((await client.get("/proposals")).json())["proposals"][0]
     assert got["id"] == str(pid)
     assert got["b"]["photo_id"] == str(first)
     assert got["b"]["matched"] is False
@@ -130,7 +131,7 @@ async def test_evidence_ids_cannot_expose_an_unrelated_sighting(authed_client):
         forbidden = await photo(conn, unrelated, "unrelated.webp")
         await proposal(conn, a, b, matched_photo_id=forbidden, query_photo_ids=[own, forbidden])
     response = await client.get("/proposals")
-    got = response.json()["proposals"][0]
+    got = real_ids(response.json())["proposals"][0]
     assert [p["photo_id"] for p in got["a"]["photos"]] == [str(own)]
     assert got["b"]["photo_id"] == str(gallery)
     assert "unrelated.webp" not in response.text
@@ -151,6 +152,6 @@ async def test_query_side_is_never_blank_when_no_recorded_view_is_left(authed_cl
         ids = [] if recorded == "empty" else [gone]
         await proposal(conn, a, b, matched_photo_id=best, query_photo_ids=ids)
         await conn.execute("DELETE FROM photos WHERE id=$1", gone)
-    got = (await client.get("/proposals")).json()["proposals"][0]
+    got = real_ids((await client.get("/proposals")).json())["proposals"][0]
     assert got["a"]["photo_id"] == str(first_a)
     assert [p["photo_id"] for p in got["a"]["photos"]] == [str(first_a)]

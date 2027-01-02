@@ -1,19 +1,22 @@
 """Links to other people's photographs that say nothing about the sighting.
 
 A photo in the store is filed under its sighting's id, so a signed link to it
-spells that id out. That undoes what an animal's page withholds: the id is on
-the map's pin too, which has the time and the grid cell, and ids are made in
-time order (uuid7), so it gives the upload time by itself. The store also
-answers with a Last-Modified header, which is the same time again.
+spells that id out. That undoes what every view of other people's sightings
+withholds: ids are made in time order (uuid7), so an id gives the upload time
+by itself. The store also answers with a Last-Modified header, which is the
+same time again.
 
 So where a surface gives someone else's sighting a day and nothing finer, its
-photo is served from here. The link is the thumbnail's key and an expiry,
+photo is served from here. The link is the photo's key and an expiry,
 encrypted, and the answer carries no date. Your own photos keep their direct
 links: you already know when and where you took them.
 
 The encryption is deterministic (AES-SIV) so that a link stays the same for an
 hour and a browser can reuse what it has. Nothing may hand these out next to a
-sighting's id, or the two can be paired up again.
+sighting's real id (app/opaque_ids.py), or the two can be paired up again. For
+the same reason the map and the match cards, which also give a grid cell, pass
+their own `view`: it goes into the link, so theirs never equals the one on an
+animal's page, which gives no place.
 
 WHAT THIS CANNOT DO
 -------------------
@@ -48,13 +51,14 @@ def _cipher() -> AESSIV:
     return AESSIV(hashlib.sha512(b"shared-photo:" + settings.session_secret.encode()).digest())
 
 
-def link(s3_key: str, now: float | None = None) -> str:
-    """An opaque link to this photo's thumbnail, good for one to two hours.
+def link(s3_key: str, now: float | None = None, *, view: str = "", full: bool = False) -> str:
+    """An opaque link to this photo's thumbnail, or with `full` the photo
+    itself, good for one to two hours.
 
     Absolute, because the phone apps load pictures from wherever a link says
     and do not share an origin with the API."""
     expires = (int(time.time() if now is None else now) // _HOUR + 2) * _HOUR
-    sealed = _cipher().encrypt(f"{expires}:{thumb_key(s3_key)}".encode(), None)
+    sealed = _cipher().encrypt(f"{expires}.{view}:{s3_key if full else thumb_key(s3_key)}".encode(), None)
     token = base64.urlsafe_b64encode(sealed).rstrip(b"=").decode()
     return f"{settings.public_base_url.rstrip('/')}/shared-photo/{token}"
 
@@ -65,14 +69,14 @@ def _open(token: str) -> str | None:
         expires, _, key = _cipher().decrypt(sealed, None).decode().partition(":")
     except (InvalidTag, ValueError):
         return None
-    return key if int(expires) > time.time() else None
+    return key if int(expires.partition(".")[0]) > time.time() else None
 
 
-async def thumb_urls(storage: S3Storage, photos: list[tuple[str, bool]]) -> list[str]:
+async def thumb_urls(storage: S3Storage, photos: list[tuple[str, bool]], view: str = "") -> list[str]:
     """Thumbnail links for (s3_key, mine) pairs, in order: a direct one for
     the viewer's own photo, an opaque one for anybody else's."""
     own = iter(await storage.urls([thumb_key(key) for key, mine in photos if mine]))
-    return [next(own) if mine else link(key) for key, mine in photos]
+    return [next(own) if mine else link(key, view=view) for key, mine in photos]
 
 
 # No session: an <img> in the phone apps does not send one. Holding the link

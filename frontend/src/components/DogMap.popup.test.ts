@@ -20,6 +20,16 @@ describe("co-located observations", () => {
     expect(html).toContain("&lt;one&gt;");
     expect(html).not.toContain("<one>");
   });
+  it("gives the day alone for someone else's sighting, and the time for yours", () => {
+    const year = new Date().getFullYear();
+    const html = overlapPopupHtml([
+      { ...sightings[0], captured_at: `${year}-11-12T00:00:00+05:30`, day: `${year}-11-12` },
+      { ...sightings[1], captured_at: new Date(year, 10, 12, 7, 40).toISOString(), day: null, mine: true },
+    ]);
+    const times = [...html.matchAll(/<div class="time">([^<]*)</g)].map((m) => m[1]);
+    expect(times).toEqual(["12 Nov", "12 Nov · 7:40 am"]);
+    expect(html).toContain("Sighting 1 · 12 Nov</summary>");
+  });
 });
 
 // The popup is built as an HTML string and handed to setHTML(), so every

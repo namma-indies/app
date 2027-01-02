@@ -20,6 +20,7 @@ from app.media_purges import settled
 from app.security import issue_session
 from tests.test_dogs_route import _make_individual, _post, _second_observer
 from tests.test_later_voice_notes import enabled  # noqa: F401  (fixture)
+from tests.real_ids import real_ids
 
 
 def _as(client, oid):
@@ -34,9 +35,9 @@ async def _surfaces(client, viewer, moderator):
     """Everything another person, or a moderator, can read."""
     _as(client, viewer)
     out = {
-        "map": (await client.get("/map")).json()["sightings"],
+        "map": real_ids((await client.get("/map")).json())["sightings"],
         "dogs": (await client.get("/dogs")).json()["dogs"],
-        "proposals": (await client.get("/proposals")).json()["proposals"],
+        "proposals": real_ids((await client.get("/proposals")).json())["proposals"],
         "stats": (await client.get("/stats")).json()["totals"],
     }
     _as(client, moderator)
@@ -618,7 +619,7 @@ async def test_deleting_an_upload_takes_its_jobs_staging_uploads(authed_client):
 
 async def _public_ids(client, viewer):
     _as(client, viewer)
-    return {s["id"] for s in (await client.get("/map")).json()["sightings"]}
+    return {s["id"] for s in real_ids((await client.get("/map")).json())["sightings"]}
 
 
 @pytest.mark.asyncio

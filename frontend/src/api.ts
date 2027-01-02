@@ -156,7 +156,12 @@ export interface DexResponse {
 export interface MappableSighting {
   id: string;
   processing_state?: ProcessingState;
+  /** For someone else's sighting, only the start of its `day`: never show it
+   * as a time. */
   captured_at: string;
+  /** `YYYY-MM-DD`, set when the day is all the server will say: everyone
+   * else's sightings. Null on your own; absent on /dex and older servers. */
+  day?: string | null;
   lat: number | null;
   lng: number | null;
   attrs: SightingAttrs;

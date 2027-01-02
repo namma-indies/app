@@ -7,7 +7,8 @@ The payload differs too: the grid wants full-resolution originals, a map wants
 thumbnails and nothing else.
 
 **Visibility.** The whole authenticated cohort, but not at the same precision.
-Your own sightings come back exactly; everyone else's collapse to a grid cell.
+Your own sightings come back exactly; everyone else's collapse to a grid cell
+and to the day they were seen, as on an animal's page.
 
 It used to be full precision for everybody, justified by the cohort being
 passcode- and allowlist-gated. That justification does not hold: the passcode is
@@ -27,6 +28,7 @@ outgrows one response, `bbox` is already the seam to page on.
 """
 
 import json
+from datetime import date, datetime, time, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -36,8 +38,9 @@ from app.auth.deps import require_observer
 from app.config import settings
 from app.deps import get_conn, get_storage
 from app.name_privacy import SOMEONE, shown_name
-from app.photos import thumb_key
+from app.opaque_ids import seal
 from app.precision import Located, cell_cover, resolve_precision
+from app.shared_photos import thumb_urls
 from app.storage.s3 import S3Storage
 
 router = APIRouter()
@@ -46,6 +49,17 @@ router = APIRouter()
 # cannot ask the box to presign a URL for every photo it has ever stored.
 MAX_LIMIT = 5000
 DEFAULT_LIMIT = 2000
+
+INDIA = timezone(timedelta(hours=5, minutes=30))
+
+
+def _start_of(day: date) -> datetime:
+    """The moment sent for someone else's sighting: the start of its day.
+
+    The web app shows `day`. Installed apps from before that read a moment and
+    always print its time, so they need one; midnight reads as "no time given"
+    where a plausible hour would read as true."""
+    return datetime.combine(day, time(), INDIA)
 
 
 def _parse_bbox(bbox: str | None) -> tuple[float, float, float, float] | None:
@@ -106,7 +120,6 @@ async def get_map(
             s.geo_accuracy_m,
             s.attrs,
             s.processing_state,
-            s.capture_id,
             s.species,
             s.observer_id,
             {shown_name('o')} AS observer,
@@ -180,7 +193,6 @@ async def get_map(
         located.append((row, mine, where))
         if len(located) == limit:
             break
-    rows = [row for row, _, _ in located]
 
     # Presigned in one batch rather than per row. Signing is a local HMAC, but
     # opening an aioboto3 client per call is not: 2.86 ms each that way against
@@ -190,19 +202,25 @@ async def get_map(
     # Thumbnails only. A full-resolution WebP per pin is the difference between
     # a map that loads on Indian mobile data and one that does not -- and the
     # original is one tap away via /dex anyway.
-    keyed = [(i, thumb_key(r["s3_key"])) for i, r in enumerate(rows) if r["s3_key"] is not None]
-    thumb_urls = await storage.urls([key for _, key in keyed])
-    thumb_by_row = {i: url for (i, _), url in zip(keyed, thumb_urls)}
+    #
+    # Other people's go through app/shared_photos.py: a direct link spells out
+    # the sighting's id and comes back with the time it was stored.
+    keyed = [(i, row["s3_key"], mine) for i, (row, mine, _) in enumerate(located) if row["s3_key"] is not None]
+    urls = await thumb_urls(storage, [(key, mine) for _, key, mine in keyed], view="map")
+    thumb_by_row = {i: url for (i, _, _), url in zip(keyed, urls)}
 
     sightings = []
     for i, (row, mine, where) in enumerate(located):
         raw_attrs = row["attrs"]
         attrs = json.loads(raw_attrs) if isinstance(raw_attrs, str) else (raw_attrs or {})
         thumb_url = thumb_by_row.get(i)
+        day = row["captured_at"].date()
         sightings.append(
             {
-                "id": str(row["id"]),
-                "captured_at": row["captured_at"],
+                "id": str(row["id"] if mine else seal(row["id"])),
+                "captured_at": row["captured_at"] if mine else _start_of(day),
+                # Set when the day is all there is to show.
+                "day": None if mine else day.isoformat(),
                 "lat": where.lat if where else None,
                 "lng": where.lng if where else None,
                 # Withheld along with the coordinate. A 6 m accuracy beside a
@@ -215,7 +233,6 @@ async def get_map(
                 "cell_m": where.cell_m if where else None,
                 "attrs": attrs,
                 "processing_state": row["processing_state"],
-                "capture_id": str(row["capture_id"]) if row["capture_id"] else None,
                 "species": row["species"],
                 # Never empty: see SOMEONE.
                 "observer": row["observer"] or SOMEONE,
@@ -224,5 +241,8 @@ async def get_map(
             }
         )
 
-    sightings.sort(key=lambda s: s["captured_at"], reverse=True)
+    # On what is sent, never the real time: the order would give it back. The
+    # id settles a tie, or same-day pins would keep the order they were
+    # uploaded in.
+    sightings.sort(key=lambda s: (s["captured_at"], s["id"]), reverse=True)
     return {"sightings": sightings}

@@ -20,6 +20,7 @@ import io
 
 import pytest
 from PIL import Image
+from tests.real_ids import real_ids
 
 
 def _jpeg(colour=(90, 130, 110)):
@@ -80,22 +81,22 @@ async def test_queued_placeholder_respects_animal_visibility(authed_client, monk
     pool = client._transport.app.state.pool
     async with pool.acquire() as conn:
         await conn.execute("INSERT INTO sightings(id,observer_id,captured_at,geog,geo_source,processing_state) VALUES($1,$2,now(),ST_SetSRID(ST_MakePoint(77.5,12.9),4326)::geography,'device_gps','queued')", sid, oid)
-    placeholder = (await client.get("/map")).json()["sightings"][0]
+    placeholder = real_ids((await client.get("/map")).json())["sightings"][0]
     assert placeholder["id"] == str(sid)
     assert placeholder["processing_state"] == "queued"
     assert placeholder["photos"] == []
     async with pool.acquire() as conn:
         await conn.execute("UPDATE sightings SET animal_confidence=0,processing_state='no_animal' WHERE id=$1", sid)
-    assert (await client.get("/map")).json()["sightings"] == []
+    assert real_ids((await client.get("/map")).json())["sightings"] == []
     own = (await client.get("/dex")).json()["sightings"][0]
     assert own["processing_state"] == "no_animal"
     assert own["off_map_reason"] == "no_animal"
     async with pool.acquire() as conn:
         await conn.execute("UPDATE sightings SET animal_override=true WHERE id=$1", sid)
-    assert (await client.get("/map")).json()["sightings"][0]["id"] == str(sid)
+    assert real_ids((await client.get("/map")).json())["sightings"][0]["id"] == str(sid)
     async with pool.acquire() as conn:
         await conn.execute("UPDATE sightings SET review_status='pending' WHERE id=$1", sid)
-    assert (await client.get("/map")).json()["sightings"] == []
+    assert real_ids((await client.get("/map")).json())["sightings"] == []
     assert (await client.get("/dex")).json()["sightings"][0]["off_map_reason"] == "reported"
 
 
@@ -114,7 +115,7 @@ async def test_map_returns_every_observers_sightings(authed_client):
 
     r = await client.get("/map")
     assert r.status_code == 200
-    ids = {s["id"] for s in r.json()["sightings"]}
+    ids = {s["id"] for s in real_ids(r.json())["sightings"]}
     assert ids == {a, b}, "the map is the cohort's, not the viewer's"
 
 
@@ -127,7 +128,7 @@ async def test_each_sighting_says_whether_it_is_mine(authed_client):
     theirs = await _post(client)
     _become(client, mine_oid)
 
-    by_id = {s["id"]: s for s in (await client.get("/map")).json()["sightings"]}
+    by_id = {s["id"]: s for s in real_ids((await client.get("/map")).json())["sightings"]}
     assert by_id[mine]["mine"] is True
     assert by_id[theirs]["mine"] is False
 
@@ -141,7 +142,7 @@ async def test_attribution_is_present_for_the_popup(authed_client):
     theirs = await _post(client)
     _become(client, mine_oid)
 
-    by_id = {s["id"]: s for s in (await client.get("/map")).json()["sightings"]}
+    by_id = {s["id"]: s for s in real_ids((await client.get("/map")).json())["sightings"]}
     assert by_id[theirs]["observer"] == "Aswin"
 
 
@@ -152,7 +153,7 @@ async def test_payload_carries_thumbnails_and_not_originals(authed_client):
     client, _ = authed_client
     await _post(client)
 
-    photo = (await client.get("/map")).json()["sightings"][0]["photos"][0]
+    photo = real_ids((await client.get("/map")).json())["sightings"][0]["photos"][0]
     assert "_thumb.webp" in photo["thumb_url"]
     assert "url" not in photo, "originals have no business in a map payload"
 
@@ -170,7 +171,7 @@ async def test_sightings_without_coordinates_are_omitted(authed_client):
     assert r.status_code == 201
     unlocated = r.json()["sighting_id"]
 
-    ids = {s["id"] for s in (await client.get("/map")).json()["sightings"]}
+    ids = {s["id"] for s in real_ids((await client.get("/map")).json())["sightings"]}
     assert located in ids
     assert unlocated not in ids
 
@@ -182,7 +183,7 @@ async def test_bbox_filters_to_the_viewport(authed_client):
     delhi = await _post(client, lat="28.61", lng="77.21")
 
     r = await client.get("/map", params={"bbox": "77.4,12.8,77.8,13.1"})
-    ids = {s["id"] for s in r.json()["sightings"]}
+    ids = {s["id"] for s in real_ids(r.json())["sightings"]}
     assert blr in ids
     assert delhi not in ids
 
@@ -220,7 +221,7 @@ async def test_newest_first(authed_client):
         )
         assert r.status_code == 201
 
-    days = [s["captured_at"][:10] for s in (await client.get("/map")).json()["sightings"]]
+    days = [s["captured_at"][:10] for s in real_ids((await client.get("/map")).json())["sightings"]]
     assert days == sorted(days, reverse=True)
 
 
@@ -244,7 +245,7 @@ async def test_one_row_per_sighting_not_per_photo(authed_client):
     )
     assert r.status_code == 201
 
-    sightings = (await client.get("/map")).json()["sightings"]
+    sightings = real_ids((await client.get("/map")).json())["sightings"]
     assert len(sightings) == 1
     assert len(sightings[0]["photos"]) == 1, "the map needs one thumbnail, not all of them"
 
@@ -294,7 +295,7 @@ async def test_the_thumbnail_choice_is_deterministic(authed_client):
             created_at,
         )
 
-    url = (await client.get("/map")).json()["sightings"][0]["photos"][0]["thumb_url"]
+    url = real_ids((await client.get("/map")).json())["sightings"][0]["photos"][0]["thumb_url"]
     assert "aaa-lowest_thumb.webp" in url
 
 
@@ -312,7 +313,7 @@ async def test_your_own_sightings_keep_full_precision(authed_client):
     client, oid = authed_client
     sid = await _post(client, lat="12.9716", lng="77.5946")
 
-    s = next(x for x in (await client.get("/map")).json()["sightings"] if x["id"] == sid)
+    s = next(x for x in real_ids((await client.get("/map")).json())["sightings"] if x["id"] == sid)
 
     assert (s["lat"], s["lng"]) == (12.9716, 77.5946)
     assert s["precision"] == "exact"
@@ -326,7 +327,7 @@ async def test_someone_elses_sighting_is_coarsened(authed_client):
     theirs = await _post(client, lat="12.9716", lng="77.5946")
     _become(client, oid_a)
 
-    s = next(x for x in (await client.get("/map")).json()["sightings"] if x["id"] == theirs)
+    s = next(x for x in real_ids((await client.get("/map")).json())["sightings"] if x["id"] == theirs)
 
     assert s["mine"] is False
     assert s["precision"] == "area"
@@ -345,7 +346,7 @@ async def test_accuracy_is_withheld_with_the_coordinate(authed_client):
     _become(client, oid_a)
     mine = await _post(client)
 
-    by_id = {x["id"]: x for x in (await client.get("/map")).json()["sightings"]}
+    by_id = {x["id"]: x for x in real_ids((await client.get("/map")).json())["sightings"]}
 
     assert by_id[theirs]["geo_accuracy_m"] is None
     assert by_id[mine]["geo_accuracy_m"] == 8.0
@@ -362,7 +363,7 @@ async def test_refetching_never_sharpens_someone_elses_position(authed_client):
 
     seen = set()
     for _ in range(5):
-        s = next(x for x in (await client.get("/map")).json()["sightings"] if x["id"] == theirs)
+        s = next(x for x in real_ids((await client.get("/map")).json())["sightings"] if x["id"] == theirs)
         seen.add((s["lat"], s["lng"]))
 
     assert len(seen) == 1
@@ -381,7 +382,7 @@ async def test_several_sightings_of_one_area_collapse_to_one_point(authed_client
     ]
     _become(client, oid_a)
 
-    by_id = {x["id"]: x for x in (await client.get("/map")).json()["sightings"]}
+    by_id = {x["id"]: x for x in real_ids((await client.get("/map")).json())["sightings"]}
     points = {(by_id[i]["lat"], by_id[i]["lng"]) for i in ids}
 
     assert len(points) == 1
@@ -456,7 +457,7 @@ async def test_two_points_in_one_cell_are_indistinguishable_to_any_area(authed_c
     for box in boxes:
         r = await client.get("/map", params={"bbox": _box(*box)})
         assert r.status_code == 200, r.text
-        got = {x["id"]: (x["lat"], x["lng"]) for x in r.json()["sightings"]}
+        got = {x["id"]: (x["lat"], x["lng"]) for x in real_ids(r.json())["sightings"]}
         assert (ida in got) == (idb in got), f"split by {box}"
         if ida in got:
             assert got[ida] == got[idb] == centre
@@ -477,7 +478,7 @@ async def test_area_hugging_the_true_point_misses_someone_elses_sighting(authed_
     around_point = _box(lng - 1e-4, lat - 1e-4, lng + 1e-4, lat + 1e-4)
     around_centre = _box(centre[1] - 1e-4, centre[0] - 1e-4, centre[1] + 1e-4, centre[0] + 1e-4)
 
-    ids = lambda r: [x["id"] for x in r.json()["sightings"]]
+    ids = lambda r: [x["id"] for x in real_ids(r.json())["sightings"]]
     assert theirs not in ids(await client.get("/map", params={"bbox": around_point}))
     assert theirs in ids(await client.get("/map", params={"bbox": around_centre}))
 
@@ -492,7 +493,7 @@ async def test_your_own_sightings_still_filter_on_their_true_position(authed_cli
     around_point = _box(lng - 1e-4, lat - 1e-4, lng + 1e-4, lat + 1e-4)
     around_centre = _box(centre[1] - 1e-4, centre[0] - 1e-4, centre[1] + 1e-4, centre[0] + 1e-4)
 
-    ids = lambda r: [x["id"] for x in r.json()["sightings"]]
+    ids = lambda r: [x["id"] for x in real_ids(r.json())["sightings"]]
     assert mine in ids(await client.get("/map", params={"bbox": around_point}))
     assert mine not in ids(await client.get("/map", params={"bbox": around_centre}))
 
@@ -513,5 +514,5 @@ async def test_limit_counts_only_sightings_inside_the_area(authed_client):
 
     r = await client.get("/map", params={"bbox": _box(w, s, w + dlng, s + dlat), "limit": "1"})
 
-    assert [x["id"] for x in r.json()["sightings"]] == [inside]
+    assert [x["id"] for x in real_ids(r.json())["sightings"]] == [inside]
     assert outside != inside

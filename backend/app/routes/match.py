@@ -19,9 +19,11 @@ from app.deps import get_conn, get_storage
 from app.embed import MODEL_NAME
 from app.ids import uuid7
 from app.matching import find_candidates
+from app.opaque_ids import either, seal
 from app.photos import thumb_key
 from app.precision import Located, distance_m, resolve_precision
 from app.reid_recipe import ACTIVE_RECIPE
+from app.shared_photos import link
 from app.storage.s3 import S3Storage
 
 logger = logging.getLogger(__name__)
@@ -118,12 +120,16 @@ async def get_match(
     # searched: which candidates exist for the matcher is the same for all.
     # Nor an upload still being screened (#181): matching searches those, so
     # what is shown has to leave them out.
+    mine: set = set()
     if candidates:
         hidden = {r["id"] for r in await conn.fetch(
             f"SELECT s.id FROM sightings s WHERE s.id = ANY($1::uuid[])"
             f" AND NOT ({visible_to('$2')} AND {screened('s')})",
             [c.sighting_id for c in candidates], observer_id)}
         candidates = [c for c in candidates if c.sighting_id not in hidden]
+        mine = {r["id"] for r in await conn.fetch(
+            "SELECT id FROM sightings WHERE id = ANY($1::uuid[]) AND observer_id = $2",
+            [c.sighting_id for c in candidates], observer_id)}
 
     proposals = await conn.fetch(
         f"""
@@ -150,8 +156,9 @@ async def get_match(
         "suggest_video": bool(proposals) and len(vecs) < settings.reid_thin_evidence_frames,
         "candidates": [
             {
-                "sighting_id": str(c.sighting_id),
-                "photo_id": str(c.photo_id),
+                # Sealed unless yours: a plain id says when it was uploaded.
+                "sighting_id": str(c.sighting_id if c.sighting_id in mine else seal(c.sighting_id)),
+                "photo_id": str(c.photo_id if c.sighting_id in mine else seal(c.photo_id)),
                 "individual_id": str(c.individual_id) if c.individual_id else None,
                 "similarity": round(c.similarity, 4),
                 # No distance. The query point is the uploader's to choose, so a
@@ -202,7 +209,9 @@ async def list_proposals(
     public `/map` gives this viewer for that sighting and no finer (issue #45,
     `app/precision.py`): exact for the viewer's own, the grid cell for anyone
     else's, and nothing at all for a sighting `/map` would not show this
-    viewer. `distance_m` is measured between the two coordinates returned, never
+    viewer. Someone else's side is a day and no time, so its ids are sealed
+    (`app/opaque_ids.py`) and its photos come through `app/shared_photos.py`.
+    `distance_m` is measured between the two coordinates returned, never
     from an exact point the response withholds -- otherwise the distance from
     the viewer's own exact sighting would locate the other one inside its cell.
 
@@ -300,7 +309,8 @@ async def list_proposals(
                for pid in (*(r["query_photo_ids"] or []), r["a_photo_id"])}
     allowed.update((r["b_id"], r["b_photo_id"]) for r in rows)
     photos = [p for p in photos if (p["sighting_id"], p["id"]) in allowed]
-    keys = list(dict.fromkeys(key for p in photos
+    mine_by_sighting = {r[f"{side}_id"]: r[f"{side}_mine"] for r in rows for side in "ab"}
+    keys = list(dict.fromkeys(key for p in photos if mine_by_sighting[p["sighting_id"]]
                              for key in (p["s3_key"], thumb_key(p["s3_key"]))))
     urls = dict(zip(keys, await storage.urls(keys)))
     by_id = {p["id"]: p for p in photos}
@@ -309,6 +319,11 @@ async def list_proposals(
         p = by_id.get(pid)
         if p is None or p["sighting_id"] != sighting_id:
             return None
+        if not mine_by_sighting[sighting_id]:
+            return {"photo_id": str(seal(p["id"])),
+                    "instance_id": str(seal(p["instance_id"])) if p["instance_id"] else None,
+                    "photo_url": link(p["s3_key"], view="match", full=True),
+                    "thumb_url": link(p["s3_key"], view="match")}
         return {"photo_id": str(p["id"]),
                 "instance_id": str(p["instance_id"]) if p["instance_id"] else None,
                 "photo_url": urls[p["s3_key"]],
@@ -337,7 +352,8 @@ async def list_proposals(
         if not views and primary is not None:
             # Nothing recorded, or every recorded view since deleted.
             views = [primary]
-        return {"sighting_id": str(r[f"{name}_id"]),
+        sighting_id = r[f"{name}_id"]
+        return {"sighting_id": str(sighting_id if r[f"{name}_mine"] else seal(sighting_id)),
                 "species": r[f"{name}_species"],
                 "date": r[f"{name}_when"].date().isoformat(),
                 "thumb_url": primary["thumb_url"] if primary else None,
@@ -359,7 +375,8 @@ async def list_proposals(
     def card(r):
         a, b = where(r, "a"), where(r, "b")
         return {
-            "id": str(r["id"]),
+            # Written minutes after the later upload, so its own id dates that.
+            "id": str(r["id"] if r["a_mine"] and r["b_mine"] else seal(r["id"])),
             "score": round(float(r["score"]), 4),
             "a": side(r, "a", a),
             "b": side(r, "b", b),
@@ -422,15 +439,16 @@ async def resolve_proposal(
     """
     p = await conn.fetchrow(
         """
-        SELECT mp.sighting_id, mp.candidate_individual_id, mp.candidate_sighting_id,
+        SELECT mp.id, mp.sighting_id, mp.candidate_individual_id, mp.candidate_sighting_id,
                mp.status
         FROM match_proposals mp
-        WHERE mp.id = $1
+        WHERE mp.id = ANY($1::uuid[])
         """,
-        proposal_id,
+        either(proposal_id),
     )
     if p is None:
         raise HTTPException(status_code=404, detail="no such proposal")
+    proposal_id = p["id"]
     if p["status"] != "pending":
         raise HTTPException(status_code=409, detail=f"already {p['status']}")
 
