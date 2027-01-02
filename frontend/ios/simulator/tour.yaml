@@ -11,7 +11,18 @@ appId: org.nammaindies.app
     visible: "Use a passcode"
     timeout: 180000
 - takeScreenshot: 01-sign-in
-- tapOn: "Use a passcode"
+# A phone still busy starting can swallow the first tap, so tap again until the
+# form is there. Optional: the form can arrive between the look and the tap.
+- repeat:
+    times: 4
+    while:
+      notVisible: "your email works best"
+    commands:
+      - tapOn:
+          text: "Use a passcode"
+          optional: true
+      - waitForAnimationToEnd:
+          timeout: 15000
 - extendedWaitUntil:
     visible: "your email works best"
     timeout: 180000
