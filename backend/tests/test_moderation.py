@@ -16,6 +16,7 @@ from PIL import Image
 from app.ids import uuid7
 from app.routes.moderation import HIDE_AT_REPORTS
 from app.security import issue_session
+from tests.real_ids import real_ids
 
 BLR = (12.9716, 77.5946)
 
@@ -226,11 +227,11 @@ async def test_a_new_report_does_not_overturn_a_moderator(authed_client):
 async def test_a_reported_sighting_leaves_the_map(authed_client):
     client, _ = authed_client
     sid = await _post(client)
-    assert sid in [s["id"] for s in (await client.get("/map")).json()["sightings"]]
+    assert sid in [s["id"] for s in real_ids((await client.get("/map")).json())["sightings"]]
 
     await _report_enough_to_hide(client, sid)
 
-    assert sid not in [s["id"] for s in (await client.get("/map")).json()["sightings"]]
+    assert sid not in [s["id"] for s in real_ids((await client.get("/map")).json())["sightings"]]
 
 
 @pytest.mark.asyncio
@@ -266,11 +267,11 @@ async def test_a_reported_sighting_leaves_the_match_queue(authed_client):
             "INSERT INTO match_proposals (id, sighting_id, candidate_sighting_id, "
             "score, method, status) VALUES ($1,$2::uuid,$3::uuid,0.6,'test','pending')",
             uuid7(), a, b)
-    assert len((await client.get("/proposals")).json()["proposals"]) == 1
+    assert len(real_ids((await client.get("/proposals")).json())["proposals"]) == 1
 
     await _report_enough_to_hide(client, b)
 
-    assert (await client.get("/proposals")).json()["proposals"] == []
+    assert real_ids((await client.get("/proposals")).json())["proposals"] == []
 
 
 @pytest.mark.asyncio
@@ -357,7 +358,7 @@ async def test_rejecting_keeps_it_off_the_map_for_good(authed_client):
 
     assert r.status_code == 200
     assert await _status(client, sid) == "rejected"
-    assert (await client.get("/map")).json()["sightings"] == []
+    assert real_ids((await client.get("/map")).json())["sightings"] == []
 
 
 @pytest.mark.asyncio
@@ -369,7 +370,7 @@ async def test_marking_it_valid_puts_it_back(authed_client):
 
     await client.post(f"/sighting/{sid}/review", data={"verdict": "valid", "reason": "Reviewed the evidence"})
 
-    assert sid in [s["id"] for s in (await client.get("/map")).json()["sightings"]]
+    assert sid in [s["id"] for s in real_ids((await client.get("/map")).json())["sightings"]]
 
 
 @pytest.mark.asyncio

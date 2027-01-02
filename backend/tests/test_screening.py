@@ -19,6 +19,7 @@ from app.scene import SceneSignals
 from tests.test_blocking import _moderator, _unsigned
 from tests.test_dogs_route import _post, _second_observer
 from tests.test_erasure import _as, _mentions, _pool, _rich_world
+from tests.real_ids import real_ids
 
 
 async def _capture_of(pool, sighting_id):
@@ -38,9 +39,9 @@ async def _public(client, viewer):
     from app.social import postable_photos
     _as(client, viewer)
     out = {
-        "map": (await client.get("/map")).json()["sightings"],
+        "map": real_ids((await client.get("/map")).json())["sightings"],
         "dogs": (await client.get("/dogs")).json()["dogs"],
-        "proposals": (await client.get("/proposals")).json()["proposals"],
+        "proposals": real_ids((await client.get("/proposals")).json())["proposals"],
         "stats": (await client.get("/stats")).json()["totals"],
     }
     async with (await _pool(client)).acquire() as c:
@@ -117,7 +118,7 @@ async def test_an_unscreened_upload_is_hidden_too(authed_client):
     async with pool.acquire() as c:
         await c.execute("UPDATE captures SET screening='pending' WHERE id=$1", await _capture_of(pool, mine))
     _as(client, viewer)
-    assert not _mentions((await client.get("/map")).json()["sightings"], mine)
+    assert not _mentions(real_ids((await client.get("/map")).json())["sightings"], mine)
     _as(client, owner)
     (entry,) = (await client.get("/dex")).json()["sightings"]
     assert entry["off_map_reason"] == "checking"
@@ -151,18 +152,18 @@ async def test_two_uploads_held_at_once_still_pair_and_the_pair_shows_once_both_
 
     # Nobody sees the pair, or the other upload as a candidate, while held.
     _as(client, viewer)
-    assert not _mentions((await client.get("/proposals")).json()["proposals"], first)
+    assert not _mentions(real_ids((await client.get("/proposals")).json())["proposals"], first)
     _as(client, other)
-    seen = (await client.get(f"/sighting/{second}/match")).json()
+    seen = real_ids((await client.get(f"/sighting/{second}/match")).json())
     assert seen["candidates"] == [] and seen["proposals"] == []
 
     _as(client, mod)
     for sid in (first, second):
         await client.post(f"/moderation/capture/{await _capture_of(pool, sid)}/screening", json={"verdict": "approve"})
     _as(client, viewer)
-    assert _mentions((await client.get("/proposals")).json()["proposals"], first)
+    assert _mentions(real_ids((await client.get("/proposals")).json())["proposals"], first)
     _as(client, other)
-    seen = (await client.get(f"/sighting/{second}/match")).json()
+    seen = real_ids((await client.get(f"/sighting/{second}/match")).json())
     assert [c["sighting_id"] for c in seen["candidates"]] == [first] and len(seen["proposals"]) == 1
 
 
@@ -221,7 +222,7 @@ async def test_a_clean_copy_of_a_rejected_upload_is_not_folded_into_it(authed_cl
         row = await c.fetchrow("SELECT duplicate_of, individual_id FROM sightings WHERE id = $1", UUID(copy))
     assert (row["duplicate_of"], row["individual_id"]) == (None, None)
     _as(client, viewer)
-    shown = (await client.get("/map")).json()["sightings"]
+    shown = real_ids((await client.get("/map")).json())["sightings"]
     assert _mentions(shown, copy) and not _mentions(shown, rejected)
 
 
@@ -271,14 +272,14 @@ async def test_a_clean_copy_is_never_hidden_behind_a_held_original(authed_client
     await _resolve(pool, clean)
     assert await _copy_of(pool, clean) is None, "a clean upload waits on someone else's moderation"
     _as(client, viewer)
-    assert _mentions((await client.get("/map")).json()["sightings"], clean)
+    assert _mentions(real_ids((await client.get("/map")).json())["sightings"], clean)
 
     _as(client, mod)
     r = await client.post(f"/moderation/capture/{await _capture_of(pool, held)}/screening",
                           json={"verdict": verdict})
     assert r.status_code == 200
     _as(client, viewer)
-    shown = (await client.get("/map")).json()["sightings"]
+    shown = real_ids((await client.get("/map")).json())["sightings"]
     if verdict == "reject":
         assert _mentions(shown, clean) and not _mentions(shown, held)
         assert await _copy_of(pool, clean) is None
@@ -301,7 +302,7 @@ async def test_a_held_later_copy_of_a_clean_upload_is_its_copy(authed_client, ve
     _as(client, mod)
     await client.post(f"/moderation/capture/{await _capture_of(pool, held)}/screening", json={"verdict": verdict})
     _as(client, viewer)
-    shown = (await client.get("/map")).json()["sightings"]
+    shown = real_ids((await client.get("/map")).json())["sightings"]
     assert _mentions(shown, clean) and not _mentions(shown, held)
     assert await _copy_of(pool, held) == clean and await _copy_of(pool, clean) is None
 
@@ -321,7 +322,7 @@ async def test_rejecting_an_original_releases_its_copies(authed_client):
     await client.post(f"/moderation/capture/{await _capture_of(pool, held)}/screening", json={"verdict": "reject"})
     assert await _copy_of(pool, clean) is None
     _as(client, viewer)
-    assert _mentions((await client.get("/map")).json()["sightings"], clean)
+    assert _mentions(real_ids((await client.get("/map")).json())["sightings"], clean)
 
 
 @pytest.mark.parametrize("minutes_ago, trusted_now", [(30, True), (1, False)])
@@ -432,7 +433,7 @@ async def test_a_clean_upload_from_a_trusted_account_goes_public(authed_client, 
     mine = await _post(client)
     assert dict(await _state(await _pool(client), mine)) == {"screening": "clear", "hold_reasons": []}
     _as(client, viewer)
-    assert _mentions((await client.get("/map")).json()["sightings"], mine)
+    assert _mentions(real_ids((await client.get("/map")).json())["sightings"], mine)
 
 
 @pytest.mark.parametrize("scene, reasons", [
@@ -450,7 +451,7 @@ async def test_people_filling_the_frame_or_an_indoor_scene_are_held(authed_clien
     state = await _state(await _pool(client), mine)
     assert (state["screening"], list(state["hold_reasons"])) == ("held", reasons)
     _as(client, viewer)
-    assert not _mentions((await client.get("/map")).json()["sightings"], mine)
+    assert not _mentions(real_ids((await client.get("/map")).json())["sightings"], mine)
     _as(client, mod)
     (item,) = (await client.get("/moderation/held")).json()["items"]
     assert item["reasons"] == reasons and item["observer"] == "Tester"
@@ -521,7 +522,7 @@ async def test_by_default_a_brand_new_accounts_clean_first_upload_goes_public(au
     first = await _post(client)
     assert dict(await _state(await _pool(client), first)) == {"screening": "clear", "hold_reasons": []}
     _as(client, viewer)
-    assert _mentions((await client.get("/map")).json()["sightings"], first)
+    assert _mentions(real_ids((await client.get("/map")).json())["sightings"], first)
 
 
 @pytest.mark.asyncio
@@ -568,7 +569,7 @@ async def test_an_upload_whose_screening_never_finished_reaches_the_queue(authed
     assert item["reasons"] == ["not_screened"]
     await client.post(f"/moderation/capture/{item['capture_id']}/screening", json={"verdict": "approve"})
     _as(client, await _second_observer(client, "Viewer"))
-    assert _mentions((await client.get("/map")).json()["sightings"], mine)
+    assert _mentions(real_ids((await client.get("/map")).json())["sightings"], mine)
 
 
 @pytest.mark.asyncio

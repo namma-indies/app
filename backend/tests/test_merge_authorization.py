@@ -16,6 +16,7 @@ from PIL import Image
 
 from app.ids import uuid7
 from app.security import issue_session
+from tests.real_ids import real_ids
 
 
 def _jpeg():
@@ -110,7 +111,7 @@ async def test_a_stranger_may_decide_a_pair_they_took_neither_of(authed_client):
     pid = await _proposal(client, a, b)
 
     await _as(client, oid_c)
-    assert pid in [p["id"] for p in (await client.get("/proposals")).json()["proposals"]]
+    assert pid in [p["id"] for p in real_ids((await client.get("/proposals")).json())["proposals"]]
     r = await client.post(f"/proposal/{pid}", data={"verdict": "same"})
     assert r.status_code == 200
 
@@ -193,7 +194,7 @@ async def test_the_queue_shows_everyones_pairs_with_your_own_first(authed_client
     none_mine = await _proposal(client, b1, b2, score=0.60)
     none_mine_low = await _proposal(client, b2, b1, score=0.42)
 
-    body = (await client.get("/proposals")).json()
+    body = real_ids((await client.get("/proposals")).json())
     ids = [p["id"] for p in body["proposals"]]
     assert ids == [both_mine, one_mine, none_mine, none_mine_low]
 
@@ -215,7 +216,7 @@ async def test_the_queue_says_no_more_about_where_than_the_map(authed_client):
     await _proposal(client, a, b)
     await _as(client, oid_a)
 
-    p = (await client.get("/proposals")).json()["proposals"][0]
+    p = real_ids((await client.get("/proposals")).json())["proposals"][0]
     for side in (p["a"], p["b"]):
         assert set(side) == {"sighting_id", "species", "date", "date_precision", "thumb_url", "mine",
                              "photo_url", "photo_id", "instance_id", "matched", "matched_removed", "photos",
@@ -234,7 +235,7 @@ async def test_the_queue_carries_both_photos(authed_client):
     a, b = await _post(client), await _post(client)
     await _proposal(client, a, b)
 
-    p = (await client.get("/proposals")).json()["proposals"][0]
+    p = real_ids((await client.get("/proposals")).json())["proposals"][0]
     assert p["a"]["thumb_url"] and p["b"]["thumb_url"]
     assert "_thumb" in p["a"]["thumb_url"]
     assert p["a"]["sighting_id"] != p["b"]["sighting_id"]
@@ -256,7 +257,7 @@ async def test_a_multi_frame_sighting_appears_once(authed_client):
                 "VALUES ($1,$2::uuid,$3,$4)",
                 uuid7(), a, row["s3_key"].replace(".webp", f"-{n}.webp"), row["created_at"])
     await _proposal(client, a, b)
-    assert len((await client.get("/proposals")).json()["proposals"]) == 1
+    assert len(real_ids((await client.get("/proposals")).json())["proposals"]) == 1
 
 
 @pytest.mark.asyncio
@@ -310,7 +311,7 @@ async def test_only_explicit_same_verdict_appends_names(monkeypatch, verdict):
         # Both sides still visible to the one ruling (#180); every other count is 0.
         return 2 if "FROM sightings s WHERE s.id = ANY" in sql else 0
     conn = SimpleNamespace(transaction=transaction, execute=AsyncMock(), fetchval=fetchval,
-        fetchrow=AsyncMock(side_effect=[{"sighting_id": a, "candidate_sighting_id": b,
+        fetchrow=AsyncMock(side_effect=[{"id": pid, "sighting_id": a, "candidate_sighting_id": b,
             "candidate_individual_id": None, "status": "pending", "sighting_observer": author,
             "candidate_observer": author}, {"status": "pending"}]),
         fetch=AsyncMock(return_value=[{"id": sid, "individual_id": None, "observer_id": author,

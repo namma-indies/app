@@ -12,6 +12,7 @@ from PIL import Image
 
 from app.ids import uuid7
 from app.security import issue_session
+from tests.real_ids import real_ids
 
 MINE = (12.9716, 77.5946)
 
@@ -372,7 +373,7 @@ async def test_photographing_a_dog_once_does_not_reveal_where_others_saw_it(auth
 
     client.cookies.set("session", issue_session(oid_a))
     d = (await client.get("/dogs")).json()["dogs"][0]
-    pin = next(x for x in (await client.get("/map")).json()["sightings"] if x["id"] == theirs)
+    pin = next(x for x in real_ids((await client.get("/map")).json())["sightings"] if x["id"] == theirs)
 
     assert d["seen_by_me"] is True
     assert d["precision"] == "area"
@@ -412,7 +413,7 @@ async def test_the_card_and_the_map_agree_on_the_same_dog(authed_client):
     dog = (await client.get("/dogs")).json()["dogs"][0]
     pins = {
         (x["lat"], x["lng"])
-        for x in (await client.get("/map")).json()["sightings"]
+        for x in real_ids((await client.get("/map")).json())["sightings"]
         if x["id"] in (s, t)
     }
 

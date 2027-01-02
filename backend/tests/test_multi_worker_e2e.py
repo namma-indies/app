@@ -13,6 +13,7 @@ from app.config import settings
 from app.deps import get_storage
 from gpu_worker.client import Config, Worker
 from gpu_worker.inference import CUDA, GpuInference, Identity
+from tests.real_ids import real_ids
 
 
 class MemoryObjects:
@@ -138,7 +139,7 @@ async def test_multi_worker_lost_response_then_owner_publication(
         receipt = response.json()
         capture_id = receipt["capture_id"]
         assert not receipt["sighting_ids"]
-        assert (await client.get("/map")).json()["sightings"] == []
+        assert real_ids((await client.get("/map")).json())["sightings"] == []
         legacy_claim = await client.post("/internal/media-jobs/claim",
             json={"owner": "old-worker"}, headers={"Authorization": "Bearer synthetic-worker-token"})
         assert legacy_claim.status_code == 200 and legacy_claim.json() == {"job": None}
@@ -183,7 +184,7 @@ async def test_multi_worker_lost_response_then_owner_publication(
             assert status["processing_state"] == "needs_review"
             assert not all(h["confident"] for h in status["animal_hints"])
             assert not status["sighting_ids"]
-            assert (await client.get("/map")).json()["sightings"] == []
+            assert real_ids((await client.get("/map")).json())["sightings"] == []
             # Left and right animal evidence stays separate even across views.
             groups = [[i["instance_id"] for i in status["instances"] if i["bbox"][0] < 300],
                       [i["instance_id"] for i in status["instances"] if i["bbox"][0] >= 300]]
@@ -195,12 +196,12 @@ async def test_multi_worker_lost_response_then_owner_publication(
             status = response.json()
         assert status["processing_state"] == "ready"
         assert len(set(status["sighting_ids"])) == 2
-        pins = (await client.get("/map")).json()["sightings"]
+        pins = real_ids((await client.get("/map")).json())["sightings"]
         assert len(pins) == 2
         assert len({(pin["lat"], pin["lng"]) for pin in pins}) == 1
         assert all(pin["lat"] == 12.97 and pin["lng"] == 77.59 for pin in pins)
         client.cookies.set("session", issue_session(stranger))
-        shared_pins = (await client.get("/map")).json()["sightings"]
+        shared_pins = real_ids((await client.get("/map")).json())["sightings"]
         assert len(shared_pins) == 2
         assert len({(pin["lat"], pin["lng"]) for pin in shared_pins}) == 1
         assert all((pin["lat"], pin["lng"]) != (12.97, 77.59) for pin in shared_pins)

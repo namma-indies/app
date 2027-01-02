@@ -17,6 +17,7 @@ from tests.test_blocking import _moderator
 from tests.test_dogs_route import _post, _second_observer
 from tests.test_erasure import _as, _mentions, _pool
 from tests.test_screening import _capture_of, _detector, _state
+from tests.real_ids import real_ids
 
 GPU = {"Authorization": "Bearer gpu-secret"}
 
@@ -54,7 +55,7 @@ async def _answer(client, job, flags):
 
 async def _on_map(client, viewer, sid):
     _as(client, viewer)
-    return _mentions((await client.get("/map")).json()["sightings"], sid)
+    return _mentions(real_ids((await client.get("/map")).json())["sightings"], sid)
 
 
 @pytest.mark.asyncio
@@ -237,8 +238,8 @@ async def test_two_uploads_waiting_on_the_model_still_pair_and_show_once_both_cl
                                          max_candidates=5, new_uuid=uuid7)
     assert outcome.status == "proposed"
     _as(client, viewer)
-    assert not _mentions((await client.get("/proposals")).json()["proposals"], first)
+    assert not _mentions(real_ids((await client.get("/proposals")).json())["proposals"], first)
     await _answer(client, await _claim(client), [])
     await _answer(client, await _claim(client), [])
     _as(client, viewer)
-    assert _mentions((await client.get("/proposals")).json()["proposals"], first)
+    assert _mentions(real_ids((await client.get("/proposals")).json())["proposals"], first)

@@ -26,6 +26,7 @@ from app.auth.deps import require_observer
 from app.deps import get_conn
 from app.ids import uuid7
 from app.name_privacy import SOMEONE, shown_name
+from app.opaque_ids import real_sighting
 from app.ratelimit import block_limit, check
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,7 @@ async def block(sighting_id: UUID, observer_id: UUID = Depends(require_observer)
     """Block whoever logged this sighting. 404 for your own, or one you cannot
     see -- which includes one by someone already blocked either way."""
     await check(conn, f"block:obs:{observer_id}", block_limit())
+    sighting_id = await real_sighting(conn, sighting_id)
     async with conn.transaction():
         for _ in range(3):
             other = await conn.fetchval(

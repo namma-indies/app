@@ -124,8 +124,12 @@ async def refund(conn, key: str, limit: Limit, *, amount: int = 1) -> None:
 
 
 async def cooldown(conn, key: str, seconds: float) -> None:
-    """One admission per rolling interval; rejected calls do not extend it."""
-    if not settings.rate_limit_enabled:
+    """One admission per rolling interval; rejected calls do not extend it.
+
+    An interval of 0 admits everything. Left to the query, two calls at once
+    could still collide: the one that waits on the row began before the row's
+    zero-length interval ended."""
+    if not settings.rate_limit_enabled or seconds <= 0:
         return
     row = await conn.fetchrow("""
         INSERT INTO rate_limit_buckets (key_hash, hits, expires_at)
