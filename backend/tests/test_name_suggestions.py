@@ -215,6 +215,16 @@ async def test_when_nobody_knows_them_best_a_moderator_may_settle_it(authed_clie
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("precision,role", [("day", "knows_best"), ("month", None), ("season", None), ("year", None)])
+async def test_a_rough_date_does_not_count_as_a_week(authed_client, precision, role):
+    """"Summer 2023" is kept as a day in the middle, which nobody said they were there."""
+    client, me = authed_client
+    iid, _ = await _known_dog(client, me, mine=["10-05", "10-12", "10-20"], theirs=[])
+    await _sql(client, "UPDATE sightings SET date_precision=$1", precision)
+    assert await _role(client, iid) == role
+
+
+@pytest.mark.asyncio
 async def test_a_moderator_does_not_overrule_the_person_who_knows_them(authed_client):
     client, me = authed_client
     iid, priya = await _known_dog(client, me, mine=["10-05", "10-12"], theirs=["10-06"])

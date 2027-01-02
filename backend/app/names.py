@@ -100,13 +100,16 @@ async def best_known_by(conn, individual_id: UUID) -> UUID | None:
     """The one person who knows this animal best, if there is one.
 
     The same for every viewer, so it does not look at blocks: who may name an
-    animal cannot depend on who is asking.
+    animal cannot depend on who is asking. A rough date ("summer 2023") is
+    stored as the middle of its period, which is no day anyone was there, so
+    it counts towards neither weeks nor days.
     """
     local = "(s.captured_at AT TIME ZONE 'Asia/Kolkata')"
     top = await conn.fetch(
         f"""SELECT s.observer_id, count(DISTINCT date_trunc('week', {local})) AS weeks,
                    count(DISTINCT {local}::date) AS days
             FROM sightings s WHERE s.individual_id = $1 AND {countable_sighting()}
+              AND s.date_precision IN ('exact','day')
             GROUP BY s.observer_id ORDER BY weeks DESC, days DESC LIMIT 2""", individual_id)
     if not top or top[0]["weeks"] < MIN_WEEKS:
         return None
