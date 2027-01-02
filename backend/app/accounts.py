@@ -54,6 +54,7 @@ OBSERVER_REFERENCES: dict[tuple[str, str], str] = {
     ("login_tokens", "observer_id"): "erased",
     ("account_consents", "observer_id"): "erased",
     ("sighting_reports", "reporter_id"): "erased",
+    ("name_reports", "reporter_id"): "erased",
     # Name claims they made go (Q4); a name the community adopted would stay,
     # unattributed -- nothing adopts names yet (app/names.py).
     ("individual_names", "proposed_by"): "erased",
@@ -239,6 +240,7 @@ async def _finish(pool, storage, observer_id: UUID) -> list[str]:
                 "INSERT INTO media_purges (s3_key, reason, kind) VALUES ($1,'account_deleted','key') "
                 "ON CONFLICT DO NOTHING", key)
         await conn.execute("DELETE FROM sighting_reports WHERE reporter_id=$1", observer_id)
+        await conn.execute("DELETE FROM name_reports WHERE reporter_id=$1", observer_id)
         await conn.execute("DELETE FROM observer_blocks WHERE blocker_id=$1 OR blocked_id=$1", observer_id)
         await conn.execute("DELETE FROM login_tokens WHERE observer_id=$1", observer_id)
         await conn.execute("DELETE FROM account_consents WHERE observer_id=$1", observer_id)

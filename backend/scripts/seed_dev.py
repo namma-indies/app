@@ -51,7 +51,7 @@ PLACES = [("Cubbon Park", 12.9763, 77.5929), ("Ulsoor", 12.9817, 77.6190),
 # name, photos to draw from, place, how many times seen
 DOGS = [("Kaju", ["lemon_0", "lemon_1"], 0, 5), ("Mudde", ["brindle_0"], 0, 4),
         ("Biscuit", ["tricolour_0"], 1, 4), ("Chai", ["lemon_1"], 2, 3),
-        (None, ["brindle_0"], 2, 2), ("Raja", ["tricolour_0"], 3, 2)]
+        (None, ["brindle_0"], 2, 5), ("Raja", ["tricolour_0"], 3, 2)]
 
 
 def require_local(*urls: str) -> None:

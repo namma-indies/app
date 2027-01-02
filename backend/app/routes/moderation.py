@@ -30,6 +30,7 @@ from app.ids import uuid7
 from app.moderation_ops import SEVERE_REASONS, action_reason, apply_sighting_action, record_action, report_clock
 from app.moderator_alerts import alert_moderators, delivery_configured, mail_status, recipients
 from app.name_privacy import shown_name, staff_name
+from app.names import OPEN, name_key
 from app.opaque_ids import real_sighting
 from app.photos import thumb_key
 from app.ratelimit import Limit, check
@@ -274,6 +275,36 @@ async def moderation_queue(
             for r in rows
         ]
     }
+
+
+@router.get("/moderation/names")
+async def reported_names(_mod: UUID = Depends(require_moderator), conn=Depends(get_conn)):
+    """Reported names waiting for a ruling, longest waiting first. Moderators
+    see who suggested a name even if that person hides theirs."""
+    rows = await conn.fetch(
+        """SELECT r.individual_id, r.name_key, i.number, i.name AS settled,
+                  count(*) AS reports, min(r.opened_at) AS opened_at,
+                  array_remove(array_agg(r.note ORDER BY r.opened_at), NULL) AS notes
+           FROM name_reports r JOIN individuals i ON i.id = r.individual_id
+           WHERE r.resolved_at IS NULL
+           GROUP BY r.individual_id, r.name_key, i.number, i.name
+           ORDER BY min(r.opened_at), r.individual_id, r.name_key LIMIT 200""")
+    claims = await conn.fetch(
+        f"""SELECT n.individual_id, n.name, {staff_name('o')} AS display_name FROM individual_names n
+            LEFT JOIN observers o ON o.id = n.proposed_by
+            WHERE n.individual_id = ANY($1::uuid[]) AND (n.status IN {OPEN} OR n.status = 'active')
+            ORDER BY n.created_at, n.id""", [r["individual_id"] for r in rows])
+    items = []
+    for r in rows:
+        of = [c for c in claims if c["individual_id"] == r["individual_id"] and name_key(c["name"]) == r["name_key"]]
+        if not of:
+            continue  # Taken back, or gone with its account: nothing left to rule on.
+        items.append({
+            "individual_id": str(r["individual_id"]), "number": r["number"], "name": of[0]["name"],
+            "settled": bool(r["settled"]) and name_key(r["settled"]) == r["name_key"],
+            "suggested_by": list(dict.fromkeys(c["display_name"] for c in of if c["display_name"])),
+            "reports": r["reports"], "notes": list(r["notes"] or []), **report_clock(r["opened_at"], None)})
+    return {"items": items}
 
 
 @router.post("/sighting/{sighting_id}/review")

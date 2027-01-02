@@ -628,6 +628,8 @@ export interface Companion {
    * in it; the number is carried here for when they are not. */
   id: string;
   number: number;
+  /** Absent from an older server. */
+  name?: string | null;
   /** How many separate uploads show the two together. */
   together: number;
 }
@@ -669,6 +671,9 @@ export interface DogPage extends Dog {
   sightings: DogPageSighting[];
   /** Moderators only: may take a suggested name off this animal. */
   can_remove_names?: boolean;
+  /** Why you may choose their name from the suggestions: you know them best,
+   * or nobody does and you are a moderator. Null when it is not yours to. */
+  settles_name?: "knows_best" | "moderator" | null;
 }
 
 export async function getDog(id: string): Promise<DogPage> {
@@ -676,13 +681,43 @@ export async function getDog(id: string): Promise<DogPage> {
   return handle<DogPage>(res);
 }
 
-/** Suggest a name, take your own back, or (moderators) remove one. Resolves to
- * the suggestions as they now stand. */
+export type NameAction = "suggest" | "withdraw" | "remove" | "settle";
+
+/** Suggest a name, take your own back, settle one as theirs, or (moderators,
+ * with a reason for the audit log) remove one. Resolves to their name and the
+ * suggestions as they now stand. */
 export async function changeNames(
-  id: string, action: "suggest" | "withdraw" | "remove", name: string,
-): Promise<SuggestedName[]> {
+  id: string, action: NameAction, name: string, reason?: string,
+): Promise<Pick<Dog, "name" | "suggested_names">> {
   const path = `/dogs/${encodeURIComponent(id)}/names${action === "suggest" ? "" : `/${action}`}`;
-  return (await handleWithDetail<{ names: SuggestedName[] }>(await sendJson(path, "POST", { name }))).names;
+  return handleWithDetail(await sendJson(path, "POST", { name, reason }));
+}
+
+/** Tell the moderators about a name. It stays up until one of them rules. */
+export async function reportName(id: string, name: string, note: string): Promise<void> {
+  await handleWithDetail(await sendJson(`/dogs/${encodeURIComponent(id)}/names/report`, "POST", { name, note }));
+}
+
+export interface ReportedName {
+  individual_id: string;
+  number: number;
+  name: string;
+  /** It is the animal's name, not only a suggestion. */
+  settled: boolean;
+  suggested_by: string[];
+  reports: number;
+  notes: string[];
+  response_due_at: string;
+  overdue: boolean;
+}
+
+export async function getReportedNames(): Promise<{ items: ReportedName[] }> {
+  return handle(await fetch(`${API_BASE}/moderation/names`, { credentials: "include" }));
+}
+
+/** Moderators: a reported name is fine. */
+export async function keepName(id: string, name: string, reason: string): Promise<void> {
+  await handleWithDetail(await sendJson(`/dogs/${encodeURIComponent(id)}/names/keep`, "POST", { name, reason }));
 }
 
 /** Your own photograph of this animal, full size and without metadata, to put

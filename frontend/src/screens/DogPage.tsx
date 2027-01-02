@@ -106,7 +106,7 @@ export default function DogPage({
 
       {page.suggested_names && (
         <NameSuggestions key={page.id} dog={page} names={page.suggested_names} onUnauthorized={onUnauthorized}
-          onChange={(suggested_names) => setPage((p) => (p?.id === page.id ? { ...p, suggested_names } : p))} />
+          onChange={(now) => setPage((p) => (p?.id === page.id ? { ...p, ...now } : p))} />
       )}
 
       {thenAndNow && (
@@ -132,9 +132,9 @@ export default function DogPage({
           <div className="company-head">{companyHead(page)}</div>
           <div className="company-row">
             {page.company.map((c) => (
-              <button key={c.id} className="companion" onClick={() => onOpen(c.id)} aria-label={`Open ${dogNumber(c.number)}`}>
+              <button key={c.id} className="companion" onClick={() => onOpen(c.id)} aria-label={`Open ${c.name ?? dogNumber(c.number)}`}>
                 {faces?.get(c.id) ? <img loading="lazy" src={faces.get(c.id)} alt="" /> : <div className="company-blank">🐾</div>}
-                <span className="company-name">{dogNumber(c.number)}</span>
+                <span className="company-name">{c.name ?? dogNumber(c.number)}</span>
                 {c.together > 1 && <span className="company-times">{c.together} TIMES</span>}
               </button>
             ))}

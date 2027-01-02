@@ -39,8 +39,8 @@ async def test_two_dogs_in_one_frame_are_company(authed_client):
     two = await _make_individual(client, [b, await _post(client)])
 
     dogs = {d["id"]: d for d in (await client.get("/dogs")).json()["dogs"]}
-    assert dogs[str(one)]["company"] == [{"id": str(two), "number": 2, "together": 1}]
-    assert dogs[str(two)]["company"] == [{"id": str(one), "number": 1, "together": 1}]
+    assert dogs[str(one)]["company"] == [{"id": str(two), "number": 2, "name": None, "together": 1}]
+    assert dogs[str(two)]["company"] == [{"id": str(one), "number": 1, "name": None, "together": 1}]
 
 
 @pytest.mark.asyncio

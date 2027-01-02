@@ -9,11 +9,9 @@ producing them.
 
 Two things this deliberately does not do:
 
-* It does not name dogs. `individuals.name` exists and nothing sets it, because
-  what settles a name is not decided (#4, #55, #56). Names people have
-  suggested are carried beside the number, as suggestions (app/names.py).
-  The number stays the title until then, which is honest: the identity is the
-  re-ID grouping, not the label.
+* It does not decide names. `individuals.name` is set by the person who knows
+  the animal best (app/names.py); until then the number is the title and what
+  people suggest is carried beside it, as suggestions.
 * It does not publish precise territory to everyone. See below.
 
 LOCATION
@@ -51,7 +49,7 @@ from app.auth.deps import require_observer
 from app.config import settings
 from app.deps import get_conn, get_storage
 from app.embed import EMBED_DIM, MODEL_NAME
-from app.names import suggested_names
+from app.names import naming, suggested_names
 from app.reid_recipe import ACTIVE_RECIPE
 from app.name_privacy import shown_name
 from app.shared_photos import thumb_urls
@@ -199,19 +197,19 @@ async def _company(conn, ids: list[UUID], viewer: UUID) -> dict[UUID, list[dict]
     rows = await conn.fetch(
         f"""
         WITH seen AS (
-            SELECT s.individual_id, s.capture_id, i.number
+            SELECT s.individual_id, s.capture_id, i.number, i.name
             FROM sightings s
             JOIN individuals i ON i.id = s.individual_id
             WHERE s.capture_id IS NOT NULL
               AND i.merged_into IS NULL AND i.status IS DISTINCT FROM 'merged'
               AND {countable_sighting()} AND {visible_to('$2')}
         )
-        SELECT a.individual_id AS dog_id, b.individual_id AS other_id, b.number,
+        SELECT a.individual_id AS dog_id, b.individual_id AS other_id, b.number, b.name,
                count(DISTINCT a.capture_id) AS together
         FROM seen a
         JOIN seen b ON b.capture_id = a.capture_id AND b.individual_id <> a.individual_id
         WHERE a.individual_id = ANY($1::uuid[])
-        GROUP BY a.individual_id, b.individual_id, b.number
+        GROUP BY a.individual_id, b.individual_id, b.number, b.name
         -- Most often first; the number breaks ties so the order does not
         -- shuffle between loads.
         ORDER BY dog_id, together DESC, b.number
@@ -221,7 +219,7 @@ async def _company(conn, ids: list[UUID], viewer: UUID) -> dict[UUID, list[dict]
     for r in rows:
         bucket = out.setdefault(r["dog_id"], [])
         if len(bucket) < COMPANY_PER_DOG:
-            bucket.append({"id": str(r["other_id"]), "number": r["number"], "together": r["together"]})
+            bucket.append({"id": str(r["other_id"]), "number": r["number"], "name": r["name"], "together": r["together"]})
     return out
 
 
@@ -298,9 +296,7 @@ async def get_dog(
             "place": named.get((r["lat"], r["lng"])) if own and r["lat"] is not None else None,
             "thumb_url": urls.get(r["id"]),
         })
-    moderator = await conn.fetchval(
-        "SELECT trust_tier = 'moderator' AND NOT store_reviewer FROM observers WHERE id = $1", observer_id)
-    return {**cards[0], "sightings": sightings, "can_remove_names": bool(moderator)}
+    return {**cards[0], "sightings": sightings, **await naming(conn, individual_id, observer_id)}
 
 
 @router.get("/dogs/{individual_id}/share-photo/{sighting_id}")

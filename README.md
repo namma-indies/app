@@ -179,7 +179,7 @@ Caddy provisions TLS automatically for `$APP_DOMAIN` (HTTPS is required — the 
 - [x] **Re-identification** — embedding + geo/time-priored candidate matching, the core research bet. Live.
 - [x] **Video capture** — record a clip → diverse frames as one multi-view sighting.
 - [x] **Individuals** — confirmed matches mint an identity, browsable in the Dogs tab.
-- [ ] **Naming** — a name is a claim of relationship, not a field, so it needs rules about who may name and what happens when two people disagree ([#4](https://github.com/namma-indies/app/issues/4)). People who have logged an individual can suggest names for it; it keeps its number until there is a rule for settling one.
+- [ ] **Naming** — a name is a claim of relationship, not a field, so it needs rules about who may name and what happens when two people disagree ([#4](https://github.com/namma-indies/app/issues/4)). People who have logged an individual can suggest names for it; the person who has logged it over the most weeks settles which one is its name. Until then it keeps its number.
 - [ ] **A public surface** — individual profiles public, but never a named animal's precise *and* current *and* predictable location ([#5](https://github.com/namma-indies/app/issues/5)).
 - [ ] **Population estimates** with honest confidence intervals.
 - [ ] **WhatsApp intake** for public contribution.
