@@ -55,7 +55,8 @@ appId: org.nammaindies.app
     timeout: 180000
 # ADMIN arrives a moment after the app opens and narrows the other tabs. On a
 # slow Mac the tap can still aim at where INDIEDEX was, which is now ADMIN, so
-# tap again until its screen is there.
+# tap again until its screen is there. The app gives a request 20 seconds, which
+# a slow Mac can use up, and then offers "Try again": do what a person would.
 - repeat:
     times: 4
     while:
@@ -64,6 +65,9 @@ appId: org.nammaindies.app
       - tapOn: "📖 INDIEDEX"
       - waitForAnimationToEnd:
           timeout: 15000
+      - tapOn:
+          text: "Try again"
+          optional: true
 - extendedWaitUntil:
     visible: "JOURNAL"
     timeout: 180000
@@ -90,6 +94,16 @@ appId: org.nammaindies.app
 - takeScreenshot: 06-admin
 # Last, because the phone's own share sheet covers the app.
 - tapOn: "📖 INDIEDEX"
+- repeat:
+    times: 6
+    while:
+      notVisible: "DOGS"
+    commands:
+      - waitForAnimationToEnd:
+          timeout: 15000
+      - tapOn:
+          text: "Try again"
+          optional: true
 - extendedWaitUntil:
     visible: "DOGS"
     timeout: 180000
