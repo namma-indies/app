@@ -155,7 +155,7 @@ async def status(conn, storage, capture):
         ORDER BY p.created_at,p.id LIMIT 1""", capture["id"])
     preview_url = None if preview is None else (await storage.urls([thumb_key(preview["s3_key"])]))[0]
     return CaptureStatus(**await receipt(conn, capture), revision=capture["revision"], preview_thumb_url=preview_url,
-        captured_at=capture["captured_at"], note=decoded(capture["attrs"]).get("note"),
+        captured_at=capture["captured_at"], date_precision=capture["date_precision"], note=decoded(capture["attrs"]).get("note"),
         instances=instances, groups=groups, excluded_instance_ids=excluded, animal_hints=hints,
         suggestions=open_suggestions, answered_suggestions=answered_suggestions,
         voice_transcripts=sounds["transcripts"], later_notes=sounds["notes"],
@@ -223,9 +223,9 @@ async def publish_groups(conn, capture, groups, excluded=()):
                 mean = vector_text(v / norm)
         await conn.execute("""INSERT INTO sightings (id,capture_id,observer_id,captured_at,reported_at,
             geog,geo_source,geo_accuracy_m,attrs,species,phash,animal_confidence,dog_confidence,
-            vec_miew,processing_state,vec_miew_model,vec_miew_recipe,cover_photo_id)
+            vec_miew,processing_state,vec_miew_model,vec_miew_recipe,cover_photo_id,date_precision)
             SELECT $2,id,observer_id,captured_at,reported_at,geog,geo_source,geo_accuracy_m,
-                $3::jsonb,$4,$5,$6,$7,$8::vector,'ready',$9,$10,$11 FROM captures WHERE id=$1
+                $3::jsonb,$4,$5,$6,$7,$8::vector,'ready',$9,$10,$11,date_precision FROM captures WHERE id=$1
             ON CONFLICT(id) DO UPDATE SET attrs=EXCLUDED.attrs,vec_miew=EXCLUDED.vec_miew,
                 vec_miew_model=EXCLUDED.vec_miew_model,vec_miew_recipe=EXCLUDED.vec_miew_recipe,
                 updated_at=now()""",

@@ -59,7 +59,7 @@ async def test_someone_elses_sighting_gives_the_day_and_nothing_finer(authed_cli
     sightings = (await client.get(f"/dogs/{iid}")).json()["sightings"]
     other = next(s for s in sightings if not s["mine"])
     assert other == {"id": None, "mine": False, "observer": "Priya", "captured_at": None,
-                     "day": "2026-10-02", "place": None, "thumb_url": other["thumb_url"]}
+                     "day": "2026-10-02", "date_precision": "exact", "place": None, "thumb_url": other["thumb_url"]}
     assert other["thumb_url"]
     assert "lat" not in str(sightings) and "lng" not in str(sightings)
 

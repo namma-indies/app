@@ -10,7 +10,7 @@ import {
   type ModerationItem,
   type ReportReason,
 } from "../api";
-import { formatWhen } from "../formatWhen";
+import { formatTaken } from "../formatWhen";
 import { speciesNoun, speciesWithArticle } from "../species";
 import { ModerationAlerts, ModerationAudit } from "../components/ModerationOperations";
 import Grievances from "../components/Grievances";
@@ -251,7 +251,7 @@ export default function Moderation({ onUnauthorized }: { onUnauthorized: () => v
                 )}
                 <div className="mod-meta">
                   <div className="line">
-                    {formatWhen(item.captured_at)}
+                    {formatTaken(item.captured_at, item.date_precision)}
                     <br />
                     {item.observer ? `logged by ${item.observer}` : "observer unknown"}
                     <br />
@@ -332,7 +332,7 @@ export default function Moderation({ onUnauthorized }: { onUnauthorized: () => v
               )}
               <div className="mod-meta">
                 <div className="line">
-                  {formatWhen(item.captured_at)}
+                  {formatTaken(item.captured_at, item.date_precision)}
                   <br />
                   {item.observer ? `logged by ${item.observer}` : "observer unknown"}
                   {item.observer_banned && <strong> · BANNED ACCOUNT</strong>}

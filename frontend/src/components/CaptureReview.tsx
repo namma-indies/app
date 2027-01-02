@@ -6,7 +6,7 @@ import { haptic } from "../haptics";
 import { playFill, useSuggestionFlow } from "../suggestionFlow";
 import { fxScope } from "../fxSprites";
 import { getCapture, reviewCapture, type AnimalHint, type CaptureDetail, type CaptureGroup, type CaptureInstance, type CaptureSuggestion } from "../captureApi";
-import { formatWhen } from "../formatWhen";
+import { formatTaken } from "../formatWhen";
 import { commonSpecies, isSpecies, speciesNoun, type Species } from "../species";
 import ChipGroup from "./ChipGroup";
 import { CONDITION_OPTIONS, EAR_NOTCH_OPTIONS, SEX_OPTIONS } from "../detailOptions";
@@ -395,7 +395,7 @@ export default function CaptureReview({ captureId, onClose, onSaved, onUnauthori
         {!detail && error && <p role="alert">{error} <button disabled={saving} onClick={() => setRevision((n) => n + 1)}>Reload</button></p>}
         {!detail && !error && <p>Loading your photos…</p>}
         {detail && <>
-          <p className="hint">Taken {formatWhen(detail.captured_at)}.{!compact && " Every animal from this upload shares this time and place."}</p>
+          <p className="hint">Taken {formatTaken(detail.captured_at, detail.date_precision)}.{!compact && " Every animal from this upload shares this time and place."}</p>
           {detail.note && <p>Your note: {detail.note}</p>}
           <Transcript compact={compact} transcripts={detail.voice_transcripts ?? []} notes={detail.later_notes ?? []}
             // Removing your own recording never depends on whether adding one is possible now.

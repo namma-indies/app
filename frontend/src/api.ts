@@ -1,6 +1,7 @@
 // Typed fetch wrappers for the IndieDex API. Always send credentials so the
 // httpOnly session cookie set by /auth/magic-link/consume is included.
 
+import type { DatePrecision } from "./formatWhen";
 import { API_BASE } from "./apiBase";
 import { coarsenPlaceBias } from "./precision";
 import { requestConsent } from "./consentEvents";
@@ -90,6 +91,8 @@ export interface Sighting {
   details_editable?: boolean;
   species?: "dog" | "cat" | null;
   captured_at: string;
+  /** Older servers omit it: exact. */
+  date_precision?: DatePrecision;
   processing_state?: ProcessingState;
   /** Present on /dex only, so you can be told when one of yours has been taken
    * off the shared map rather than wondering why nobody can see it. */
@@ -157,6 +160,8 @@ export interface MappableSighting {
   id: string;
   processing_state?: ProcessingState;
   captured_at: string;
+  /** Older servers omit it: exact. */
+  date_precision?: DatePrecision;
   lat: number | null;
   lng: number | null;
   attrs: SightingAttrs;
@@ -207,6 +212,7 @@ export interface UnmatchedSighting {
   mine: boolean;
   observer: string | null;
   day: string;
+  date_precision?: DatePrecision;
   species: "dog" | "cat" | null;
   thumb_url: string | null;
   lat: number;
@@ -303,6 +309,8 @@ export interface PostSightingInput {
   geo_accuracy_m?: number;
   geo_source: GeoSource;
   captured_at: string;
+  /** Older servers omit it: exact. */
+  date_precision?: DatePrecision;
   reported_at?: string;
   note?: string;
   sex?: Sex;
@@ -531,6 +539,7 @@ export function buildSightingForm(input: PostSightingInput): FormData {
   if (input.usual_language) form.append("usual_language", input.usual_language);
   form.append("geo_source", input.geo_source);
   form.append("captured_at", input.captured_at);
+  if (input.date_precision && input.date_precision !== "exact") form.append("date_precision", input.date_precision);
   if (input.reported_at) form.append("reported_at", input.reported_at);
   if (input.note) form.append("note", input.note);
   if (input.sex) form.append("sex", input.sex);
@@ -564,6 +573,8 @@ export interface Dog {
   number: number;
   first_seen: string;
   last_seen: string;
+  first_seen_precision?: DatePrecision;
+  last_seen_precision?: DatePrecision;
   sighting_count: number;
   /** How many different people have logged this animal. */
   observer_count: number;
@@ -642,6 +653,7 @@ export interface DogPageSighting {
   observer: string | null;
   /** Yours only. */
   captured_at: string | null;
+  date_precision?: DatePrecision;
   /** `YYYY-MM-DD`, always. */
   day: string;
   /** Yours only, once named. */
@@ -732,6 +744,7 @@ export interface MatchPhoto {
 export interface MatchSide {
   sighting_id: string;
   date: string;
+  date_precision?: DatePrecision;
   thumb_url: string | null;
   photo_url?: string | null;
   photo_id?: string | null;
@@ -814,9 +827,9 @@ export interface Recognition {
    * received -- see there. */
   recognised_at: string;
   /** Your sighting that was recognised. */
-  yours: { id: string; captured_at: string; thumb_url: string | null };
+  yours: { id: string; captured_at: string; date_precision?: DatePrecision; thumb_url: string | null };
   /** The other sighting of the same animal furthest from yours in time. */
-  other: { captured_at: string; thumb_url: string | null; mine: boolean; observer: string | null };
+  other: { captured_at: string; date_precision?: DatePrecision; thumb_url: string | null; mine: boolean; observer: string | null };
   /** How many of the animal's sightings are yours, this one included. */
   met_count: number;
   sighting_count: number;
@@ -938,6 +951,8 @@ export async function setSightingShared(sightingId: string, shared: boolean): Pr
 export interface SocialShared {
   sighting_id: string;
   captured_at: string;
+  /** Older servers omit it: exact. */
+  date_precision?: DatePrecision;
   species: "dog" | "cat" | null;
   handle: string;
   /** Null when no ward covers the sighting: the caption then carries a literal
@@ -1180,6 +1195,8 @@ export async function getModerationAudit(before?: string): Promise<{ items: Mode
 export interface ModerationItem {
   sighting_id: string;
   captured_at: string;
+  /** Older servers omit it: exact. */
+  date_precision?: DatePrecision;
   review_status: ReviewStatus;
   /** Who logged it. User-supplied at /join, so untrusted text. */
   observer: string | null;
@@ -1234,6 +1251,8 @@ export async function reviewSighting(
 export interface FlaggedItem {
   sighting_id: string;
   captured_at: string;
+  /** Older servers omit it: exact. */
+  date_precision?: DatePrecision;
   /** Who logged it. User-supplied at /join, so untrusted text. */
   observer: string | null;
   /** max(dog, cat) over the sighting's photos, under the current detector. */

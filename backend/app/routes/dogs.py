@@ -265,7 +265,7 @@ async def get_dog(
         raise HTTPException(404, "no such animal")
     rows = await conn.fetch(
         f"""
-        SELECT s.id, s.captured_at, s.observer_id, {shown_name('o')} AS display_name,
+        SELECT s.id, s.captured_at, s.date_precision, s.observer_id, {shown_name('o')} AS display_name,
                ST_Y(s.geog::geometry) AS lat, ST_X(s.geog::geometry) AS lng,
                (SELECT p.s3_key FROM photos p WHERE p.sighting_id = s.id
                  ORDER BY (p.id IS NOT DISTINCT FROM s.cover_photo_id) DESC, p.created_at, p.id
@@ -292,6 +292,7 @@ async def get_dog(
             # Yours: the moment. Anyone else's: the day, and nothing finer.
             "captured_at": r["captured_at"] if own else None,
             "day": r["captured_at"].date().isoformat(),
+            "date_precision": r["date_precision"],
             "place": named.get((r["lat"], r["lng"])) if own and r["lat"] is not None else None,
             "thumb_url": urls.get(r["id"]),
         })
@@ -343,6 +344,10 @@ async def _cards(conn, storage: S3Storage, observer_id: UUID, *, only: UUID | No
             i.number,
             min(s.captured_at) AS first_seen,
             max(s.captured_at) AS last_seen,
+            -- The same sightings' own precision: a first seen of "summer 2023"
+            -- must not be printed as a day (migration 0054).
+            (array_agg(s.date_precision ORDER BY s.captured_at, s.id))[1] AS first_seen_precision,
+            (array_agg(s.date_precision ORDER BY s.captured_at DESC, s.id DESC))[1] AS last_seen_precision,
             count(*) AS sighting_count,
             -- One species only when every sighting agrees; a mix or a gap is NULL.
             CASE WHEN count(DISTINCT s.species) = 1 AND count(s.species) = count(*)
@@ -492,6 +497,8 @@ async def _cards(conn, storage: S3Storage, observer_id: UUID, *, only: UUID | No
                 "number": d["number"],
                 "first_seen": d["first_seen"].date().isoformat(),
                 "last_seen": d["last_seen"].date().isoformat(),
+                "first_seen_precision": d["first_seen_precision"],
+                "last_seen_precision": d["last_seen_precision"],
                 "species": d["species"],
                 "sighting_count": d["sighting_count"],
                 "observer_count": d["observer_count"],

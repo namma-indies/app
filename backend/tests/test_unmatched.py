@@ -53,7 +53,7 @@ async def test_someone_elses_says_no_more_than_the_map(authed_client):
     assert {(p["lat"], p["lng"]) for p in pins} == {(a["lat"], a["lng"])} == {(b["lat"], b["lng"])}
     assert (a["lat"], a["lng"]) not in {(12.9660, 77.5940), (12.9690, 77.5960)}
     assert a["precision"] == "area" and a["cell_m"] == 1000.0
-    assert set(a) == {"mine", "observer", "day", "species", "thumb_url", "lat", "lng",
+    assert set(a) == {"mine", "observer", "day", "date_precision", "species", "thumb_url", "lat", "lng",
                       "precision", "cell_m", "place"}
     assert a["observer"] == "Priya" and a["day"] == "2026-07-19"
 

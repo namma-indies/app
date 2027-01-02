@@ -2,7 +2,7 @@ import hashlib
 import json
 import logging
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 import asyncpg
@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
 from app.auth.deps import require_observer
+from app.capture_contracts import DatePrecision
 from app.config import settings
 from app.media_jobs import MAX_PHOTOS, enqueue
 from app.deps import get_storage
@@ -297,6 +298,7 @@ async def create_sighting(
     # this server's own /photo/metadata parse.
     geo_source: Literal["device_gps", "pin", "none", "exif"] = Form(...),
     captured_at: datetime = Form(...),
+    date_precision: Annotated[DatePrecision, Form()] = "exact",
     reported_at: datetime | None = Form(None),
     note: str | None = Form(None),
     # Offer this sighting to the team for the daily @nammaindies post. Ignored
@@ -557,11 +559,11 @@ async def create_sighting(
                         INSERT INTO sightings
                             (id, observer_id, captured_at, reported_at, geog, geo_source,
                              geo_accuracy_m, individual_id, match_status, review_status,
-                             phash, attrs, client_token)
+                             phash, attrs, client_token, date_precision)
                         VALUES
                             ($1, $2, $3, $4,
                              ST_SetSRID(ST_MakePoint($5, $6), 4326)::geography,
-                             $7, $8, NULL, 'unmatched', 'valid', $9, $10::jsonb, $11)
+                             $7, $8, NULL, 'unmatched', 'valid', $9, $10::jsonb, $11, $12)
                         """,
                         sighting_id,
                         observer_id,
@@ -574,6 +576,7 @@ async def create_sighting(
                         first_phash,
                         json.dumps(attrs),
                         client_token,
+                        date_precision,
                     )
                 else:
                     await conn.execute(
@@ -581,10 +584,10 @@ async def create_sighting(
                         INSERT INTO sightings
                             (id, observer_id, captured_at, reported_at, geog, geo_source,
                              geo_accuracy_m, individual_id, match_status, review_status,
-                             phash, attrs, client_token)
+                             phash, attrs, client_token, date_precision)
                         VALUES
                             ($1, $2, $3, $4, NULL, $5, $6, NULL, 'unmatched', 'valid',
-                             $7, $8::jsonb, $9)
+                             $7, $8::jsonb, $9, $10)
                         """,
                         sighting_id,
                         observer_id,
@@ -595,6 +598,7 @@ async def create_sighting(
                         first_phash,
                         json.dumps(attrs),
                         client_token,
+                        date_precision,
                     )
 
                 # Off every shared surface until screened (#181). The insert

@@ -32,7 +32,7 @@ import Recognised from "../components/Recognised";
 import { dogName, dogTitle } from "../dogLabel";
 import { useProcessingFeed } from "../useProcessingFeed";
 import { isProcessing, processingLabel } from "../processing";
-import { formatWhen } from "../formatWhen";
+import { formatTaken } from "../formatWhen";
 
 const TAG_LABELS: Record<string, string> = {
   male: "♂ MALE",
@@ -113,7 +113,7 @@ function UploadEntry({ capture, onReview, onDeleted, onUnauthorized }: {
           <div className="line">We need you to say which photos show which animal before this goes on the map.</div>
           <button className="link-btn" onClick={(event) => { event.stopPropagation(); onReview(); }}>Check the animals</button>
         </> : <div className="processing-status">{processingLabel(capture.processing_state)}</div>}
-        <div className="line">taken {formatWhen(capture.captured_at)}</div>
+        <div className="line">taken {formatTaken(capture.captured_at, capture.date_precision)}</div>
         <div onClick={(event) => event.stopPropagation()}>
           <DeleteSighting captureId={capture.capture_id} animalsInPhoto={0}
             onDeleted={onDeleted} onUnauthorized={onUnauthorized} />
@@ -423,7 +423,7 @@ export default function Dex({ onUnauthorized }: { onUnauthorized: () => void }) 
                   </div>
                 )}
                 <div className="line">
-                  spotted {formatWhen(s.captured_at)}
+                  spotted {formatTaken(s.captured_at, s.date_precision)}
                   <br />
                   {where(s)}
                 </div>
@@ -482,7 +482,7 @@ export default function Dex({ onUnauthorized }: { onUnauthorized: () => void }) 
             {selected.photos.length > 0 && processingLabel(selected.processing_state) && <p className="viewer-caption">{processingLabel(selected.processing_state)}</p>}
             <p className="viewer-caption">
               #{String(numberOf.get(selected.id) ?? 0).padStart(3, "0")} ·{" "}
-              {formatWhen(selected.captured_at)}
+              {formatTaken(selected.captured_at, selected.date_precision)}
               {selected.individual && <> · {dogName(selected.individual)}</>}
             </p>
             {selected.attrs?.note && <p className="viewer-note">{selected.attrs.note}</p>}

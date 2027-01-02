@@ -208,6 +208,7 @@ async def moderation_queue(
         f"""
         SELECT s.id,
                s.captured_at,
+               s.date_precision,
                s.review_status,
                s.reviewed_at,
                s.species,
@@ -253,6 +254,7 @@ async def moderation_queue(
             {
                 "sighting_id": str(r["id"]),
                 "captured_at": r["captured_at"],
+                "date_precision": r["date_precision"],
                 "review_status": r["review_status"],
                 "reported_after_review": r["reviewed_at"] is not None,
                 "species": r["species"],
@@ -376,6 +378,7 @@ async def animal_queue(
         f"""
         SELECT s.id,
                s.captured_at,
+               s.date_precision,
                s.animal_confidence,
                {staff_name('o')} AS observer,
                pd.dog, pd.cat, pd.s3_key
@@ -420,6 +423,7 @@ async def animal_queue(
             {
                 "sighting_id": str(r["id"]),
                 "captured_at": r["captured_at"],
+                "date_precision": r["date_precision"],
                 "observer": r["observer"],
                 "animal_confidence": r["animal_confidence"],
                 "dog": r["dog"],

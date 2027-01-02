@@ -12,7 +12,7 @@ import {
   type SocialShared,
   type SocialTakedown,
 } from "../api";
-import { formatDay, formatWhen } from "../formatWhen";
+import { formatDay, formatTaken } from "../formatWhen";
 import { speciesNoun } from "../species";
 import { useReloadGuard } from "../update/reloadGuard";
 
@@ -77,7 +77,7 @@ function SharedCard({ item, onDone, onUnauthorized }: {
         </div>
       )}
       <div className="line">
-        {speciesNoun(item.species)} · {formatWhen(item.captured_at)} · @{item.handle}
+        {speciesNoun(item.species)} · {formatTaken(item.captured_at, item.date_precision)} · @{item.handle}
       </div>
       <label className="social-caption">
         Caption

@@ -1,12 +1,13 @@
 import type { DogPage } from "./api";
 import { dogNumber } from "./dogLabel";
+import { formatTakenDay } from "./formatWhen";
 
 /** The picture of a dog that someone sends to people outside the app.
  *
  * Everything on it is public the moment it is sent, so what may be said is
  * decided in `cardWords` and nowhere else. Never a place: not the area, not
  * the coarse cell, not the map. Nobody is named, and no day is given, only the
- * month they were first met. */
+ * month they were first met, or the season or year when that is all we know. */
 
 export interface CardWords {
   title: string;
@@ -18,10 +19,13 @@ export interface CardWords {
 
 export const LINE_MAX = 120;
 
-type Known = Pick<DogPage, "name" | "number" | "first_seen" | "sighting_count" | "observer_count">;
+type Known = Pick<DogPage, "name" | "number" | "first_seen" | "first_seen_precision" | "sighting_count" | "observer_count">;
 
 export function cardWords(dog: Known, line = ""): CardWords {
-  const since = new Date(`${dog.first_seen}T00:00:00`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const first = new Date(`${dog.first_seen}T00:00:00`);
+  const rough = dog.first_seen_precision === "season" || dog.first_seen_precision === "year";
+  const since = rough ? formatTakenDay(first, dog.first_seen_precision)
+    : first.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
   const times = dog.sighting_count === 1 ? "once" : `${dog.sighting_count} times`;
   const by = dog.observer_count > 1 ? ` by ${dog.observer_count} people` : "";
   return {

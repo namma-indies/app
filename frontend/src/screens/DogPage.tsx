@@ -4,7 +4,7 @@ import NameSuggestions from "../components/NameSuggestions";
 import { apart } from "../components/Recognised";
 import ShareDog from "../components/ShareDog";
 import { dogName, dogNumber, dogTitle } from "../dogLabel";
-import { formatDay, formatDayRange, formatWhen } from "../formatWhen";
+import { dayKnown, formatDayRange, formatTaken, formatTakenDay } from "../formatWhen";
 import { speciesNoun } from "../species";
 import { byLine, companyHead, TAG_LABELS, whereLine } from "./Dogs";
 
@@ -21,8 +21,8 @@ import { byLine, companyHead, TAG_LABELS, whereLine } from "./Dogs";
  */
 
 function caption(s: DogPageSighting): string {
-  if (s.mine && s.captured_at) return [formatWhen(s.captured_at), s.place].filter(Boolean).join(" · ");
-  return `${formatDay(`${s.day}T00:00:00`)} · ${s.observer ?? "someone else"}`;
+  if (s.mine && s.captured_at) return [formatTaken(s.captured_at, s.date_precision), s.place].filter(Boolean).join(" · ");
+  return `${formatTakenDay(`${s.day}T00:00:00`, s.date_precision)} · ${s.observer ?? "someone else"}`;
 }
 
 function whenOf(s: DogPageSighting): string {
@@ -89,7 +89,7 @@ export default function DogPage({
 
       <div className="dog-meta">
         <div className="line">
-          {page.sighting_count} SIGHTING{page.sighting_count === 1 ? "" : "S"} · {formatDayRange(page.first_seen, page.last_seen)}
+          {page.sighting_count} SIGHTING{page.sighting_count === 1 ? "" : "S"} · {formatDayRange(page.first_seen, page.last_seen, undefined, page.first_seen_precision, page.last_seen_precision)}
           <br />
           {whereLine(page)}
         </div>
@@ -117,13 +117,13 @@ export default function DogPage({
               <figure key={n} className="recognised-side">
                 <img loading="lazy" src={s.thumb_url!} alt="" />
                 <figcaption>
-                  {formatDay(whenOf(s)).toUpperCase()}
+                  {formatTakenDay(whenOf(s), s.date_precision).toUpperCase()}
                   <span>{s.mine ? "YOU" : (s.observer ?? "someone else").toUpperCase()}</span>
                 </figcaption>
               </figure>
             ))}
           </div>
-          <div className="recognised-apart">THE SAME {noun.toUpperCase()} · {apart(whenOf(first), whenOf(latest))}</div>
+          <div className="recognised-apart">THE SAME {noun.toUpperCase()}{dayKnown(first.date_precision) && dayKnown(latest.date_precision) && ` · ${apart(whenOf(first), whenOf(latest))}`}</div>
         </section>
       )}
 

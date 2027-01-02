@@ -217,7 +217,7 @@ async def test_the_queue_says_no_more_about_where_than_the_map(authed_client):
 
     p = (await client.get("/proposals")).json()["proposals"][0]
     for side in (p["a"], p["b"]):
-        assert set(side) == {"sighting_id", "species", "date", "thumb_url", "mine",
+        assert set(side) == {"sighting_id", "species", "date", "date_precision", "thumb_url", "mine",
                              "photo_url", "photo_id", "instance_id", "matched", "matched_removed", "photos",
                              "location"}
         assert side["location"] is None or side["location"]["precision"] == "area"

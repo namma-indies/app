@@ -215,9 +215,9 @@ async def list_proposals(
     rows = await conn.fetch(
         f"""
         SELECT mp.id, mp.score, mp.query_photo_ids, mp.matched_photo_id,
-               a.id AS a_id, a.species AS a_species, a.captured_at AS a_when, pa.id AS a_photo_id,
+               a.id AS a_id, a.species AS a_species, a.captured_at AS a_when, a.date_precision AS a_when_precision, pa.id AS a_photo_id,
                a.observer_id = $1 AS a_mine,
-               b.id AS b_id, b.species AS b_species, b.captured_at AS b_when, pb.id AS b_photo_id,
+               b.id AS b_id, b.species AS b_species, b.captured_at AS b_when, b.date_precision AS b_when_precision, pb.id AS b_photo_id,
                b.observer_id = $1 AS b_mine,
                -- Read only to be passed through resolve_precision below, the
                -- same function /map uses; never returned as they are for
@@ -340,6 +340,7 @@ async def list_proposals(
         return {"sighting_id": str(r[f"{name}_id"]),
                 "species": r[f"{name}_species"],
                 "date": r[f"{name}_when"].date().isoformat(),
+                "date_precision": r[f"{name}_when_precision"],
                 "thumb_url": primary["thumb_url"] if primary else None,
                 "photo_url": primary["photo_url"] if primary else None,
                 "photo_id": primary["photo_id"] if primary else None,

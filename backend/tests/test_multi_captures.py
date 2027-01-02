@@ -198,7 +198,7 @@ async def test_private_status_returns_source_dimensions_without_signing_original
     from app.routes.capture import get_capture
     cid, source_id, instance_id, observer_id = uuid4(), uuid4(), uuid4(), uuid4()
     capture = {"id": cid, "processing_state": "needs_review", "revision": 1,
-        "captured_at": datetime.now(timezone.utc), "attrs": {}, "review_groups": []}
+        "captured_at": datetime.now(timezone.utc), "date_precision": "exact", "attrs": {}, "review_groups": []}
     row = {"id": instance_id, "source_photo_id": source_id, "track_id": "track-0",
         "sighting_id": None, "species": "dog", "confidence": 0.9,
         "bbox": [20, 40, 80, 100], "crop_bbox": [10, 20, 110, 120],
