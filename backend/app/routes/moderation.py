@@ -30,6 +30,7 @@ from app.ids import uuid7
 from app.moderation_ops import SEVERE_REASONS, action_reason, apply_sighting_action, record_action, report_clock
 from app.moderator_alerts import alert_moderators, delivery_configured, mail_status, recipients
 from app.name_privacy import shown_name, staff_name
+from app.opaque_ids import real_sighting
 from app.photos import thumb_key
 from app.ratelimit import Limit, check
 from app.security import email_hash
@@ -113,6 +114,7 @@ async def report_sighting(
     note = (note or "").strip() or None
     # Charged before the transaction so a refused or failed report still counts.
     await check(conn, f"report:obs:{observer_id}", Limit(settings.rl_report_times, settings.rl_report_window_s))
+    sighting_id = await real_sighting(conn, sighting_id)
     async with conn.transaction():
         capture_id = await conn.fetchval("SELECT capture_id FROM sightings WHERE id=$1", sighting_id)
         await conn.execute("SELECT id FROM captures WHERE id=$1 FOR UPDATE", capture_id)

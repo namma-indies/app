@@ -17,6 +17,7 @@ from app.deps import get_storage
 from app.ids import uuid7
 from tests.test_dogs_route import _post, _second_observer
 from tests.test_erasure import _as, _mentions, _pool, _rich_world
+from tests.real_ids import real_ids
 
 
 def _unsigned(value):
@@ -27,9 +28,9 @@ def _unsigned(value):
 async def _views(client, viewer):
     _as(client, viewer)
     return {
-        "map": (await client.get("/map")).json()["sightings"],
+        "map": real_ids((await client.get("/map")).json())["sightings"],
         "dogs": (await client.get("/dogs")).json()["dogs"],
-        "proposals": (await client.get("/proposals")).json()["proposals"],
+        "proposals": real_ids((await client.get("/proposals")).json())["proposals"],
     }
 
 
@@ -95,9 +96,9 @@ async def test_match_candidates_leave_out_a_blocked_persons_sightings(authed_cli
                           distance_m=None)]
     monkeypatch.setattr(match, "find_candidates", one_candidate)
     _as(client, owner)
-    assert [c["sighting_id"] for c in (await client.get(f"/sighting/{mine}/match")).json()["candidates"]] == [theirs]
+    assert [c["sighting_id"] for c in real_ids((await client.get(f"/sighting/{mine}/match")).json())["candidates"]] == [theirs]
     assert (await client.post(f"/sighting/{theirs}/block")).status_code == 201
-    assert (await client.get(f"/sighting/{mine}/match")).json()["candidates"] == []
+    assert real_ids((await client.get(f"/sighting/{mine}/match")).json())["candidates"] == []
 
 
 @pytest.mark.asyncio
@@ -120,7 +121,7 @@ async def test_blocking_is_by_a_sighting_you_can_see_and_never_shows_an_id(authe
     assert (await client.delete(f"/blocks/{listed['blocks'][0]['id']}")).status_code == 404
     _as(client, me)
     assert (await client.delete(f"/blocks/{listed['blocks'][0]['id']}")).status_code == 204
-    assert theirs in {s["id"] for s in (await client.get("/map")).json()["sightings"]}
+    assert theirs in {s["id"] for s in real_ids((await client.get("/map")).json())["sightings"]}
 
 
 @pytest.mark.asyncio
@@ -165,7 +166,7 @@ async def test_a_ban_hides_everything_from_everyone_and_ends_the_session(authed_
     assert row["banned"] is True
 
     _as(client, viewer)
-    assert mine not in {s["id"] for s in (await client.get("/map")).json()["sightings"]}
+    assert mine not in {s["id"] for s in real_ids((await client.get("/map")).json())["sightings"]}
     assert (await client.get("/stats")).json()["totals"]["sightings"] == before - 1
     _as(client, target)
     r = await client.get("/dex")
@@ -179,7 +180,7 @@ async def test_a_ban_hides_everything_from_everyone_and_ends_the_session(authed_
     _as(client, mod)
     assert (await client.post(f"/moderation/observer/{target}/unban", json={"reason": "Appeal upheld"})).json() == {"status": "active"}
     _as(client, viewer)
-    assert mine in {s["id"] for s in (await client.get("/map")).json()["sightings"]}
+    assert mine in {s["id"] for s in real_ids((await client.get("/map")).json())["sightings"]}
     async with pool.acquire() as c:
         assert await c.fetchval("SELECT count(*) FROM banned_emails") == 0
 
@@ -275,7 +276,7 @@ async def test_a_banned_accounts_reports_stay_in_the_moderation_queue_flagged(au
     assert (await client.get("/moderation/queue")).json()["items"] == []
     assert any(a["action"] == "ban" for a in (await client.get("/moderation/audit")).json()["items"])
     _as(client, viewer)
-    assert mine not in {s["id"] for s in (await client.get("/map")).json()["sightings"]}
+    assert mine not in {s["id"] for s in real_ids((await client.get("/map")).json())["sightings"]}
 
 
 @pytest.mark.asyncio
@@ -336,9 +337,9 @@ async def test_blocks_follow_a_passcode_account_into_its_email_account(app_clien
     assert rows == {(email_account, x), (y, email_account)}
     app_client.cookies.set("session", issue_session(email_account))
     assert [b["name"] for b in (await app_client.get("/blocks")).json()["blocks"]] == ["X"]
-    assert sightings[x] not in {s["id"] for s in (await app_client.get("/map")).json()["sightings"]}
+    assert sightings[x] not in {s["id"] for s in real_ids((await app_client.get("/map")).json())["sightings"]}
     app_client.cookies.set("session", issue_session(y))
-    seen = {s["id"] for s in (await app_client.get("/map")).json()["sightings"]}
+    seen = {s["id"] for s in real_ids((await app_client.get("/map")).json())["sightings"]}
     assert sightings[passcode] not in seen and sightings[email_account] not in seen
 
 
@@ -354,7 +355,7 @@ async def _pending_pair(client):
         await c.execute("""INSERT INTO match_proposals (id, sighting_id, candidate_sighting_id, score, method, status)
                            VALUES ($1,$2,$3,0.8,'test','pending')""", pid, UUID(a), UUID(b))
     _as(client, actor)
-    assert [p["id"] for p in (await client.get("/proposals")).json()["proposals"]] == [str(pid)]
+    assert [p["id"] for p in real_ids((await client.get("/proposals")).json())["proposals"]] == [str(pid)]
     return actor, other, bystander, a, b, pid
 
 
@@ -429,4 +430,4 @@ async def test_a_block_racing_a_sign_in_carry_over_blocks_the_account_in_use(app
     async with pool.acquire() as c:
         assert [tuple(r) for r in await c.fetch("SELECT blocker_id, blocked_id FROM observer_blocks")] == [
             (actor, email_account)]
-    assert theirs not in {s["id"] for s in (await app_client.get("/map")).json()["sightings"]}
+    assert theirs not in {s["id"] for s in real_ids((await app_client.get("/map")).json())["sightings"]}

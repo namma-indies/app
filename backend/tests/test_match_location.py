@@ -17,6 +17,7 @@ from app.config import settings
 from app.embed import MODEL_NAME
 from app.ids import uuid7
 from app.precision import Located, _M_PER_DEG_LAT, coarsen, distance_m
+from tests.real_ids import real_ids
 
 BLR = (12.9716, 77.5946)
 
@@ -62,7 +63,7 @@ async def _proposal(conn, a, b):
 async def _card(client, pid):
     response = await client.get("/proposals")
     assert response.status_code == 200
-    (card,) = [p for p in response.json()["proposals"] if p["id"] == str(pid)]
+    (card,) = [p for p in real_ids(response.json())["proposals"] if p["id"] == str(pid)]
     return card, response.text
 
 
@@ -109,7 +110,7 @@ async def test_the_other_side_matches_what_map_shows_this_viewer(authed_client):
         pid = await _proposal(conn, own, theirs)
 
     card, _ = await _card(client, pid)
-    on_map = {p["id"]: p for p in (await client.get("/map")).json()["sightings"]}
+    on_map = {p["id"]: p for p in real_ids((await client.get("/map")).json())["sightings"]}
 
     for side in ("a", "b"):
         loc, pin = card[side]["location"], on_map[card[side]["sighting_id"]]
@@ -180,7 +181,7 @@ async def test_a_sighting_off_the_map_has_no_location_on_the_card(authed_client)
     assert card["b"]["location"] is None
     assert card["distance_m"] is None
     assert card["a"]["location"]["precision"] == "exact"
-    assert str(copy) not in {p["id"] for p in (await client.get("/map")).json()["sightings"]}
+    assert str(copy) not in {p["id"] for p in real_ids((await client.get("/map")).json())["sightings"]}
     assert "77.6046" not in raw and "13.0016" not in raw
 
 
@@ -240,7 +241,7 @@ async def test_no_response_field_carries_an_unshown_coordinate(authed_client):
         own = await _sighting(conn, viewer, *BLR)
         theirs = await _sighting(conn, other, *exact)
         await _proposal(conn, own, theirs)
-    body = (await client.get("/proposals")).json()
+    body = real_ids((await client.get("/proposals")).json())
 
     def floats(x):
         if isinstance(x, float):

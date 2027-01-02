@@ -4,6 +4,7 @@ import pytest
 from app.ids import uuid7
 from app.security import issue_session
 from tests.test_dogs_route import MINE, _make_individual, _pool, _post, _second_observer
+from tests.real_ids import real_ids
 
 
 async def _get(client):
@@ -49,7 +50,7 @@ async def test_someone_elses_says_no_more_than_the_map(authed_client):
     client.cookies.set("session", issue_session(me))
 
     a, b = await _get(client)
-    pins = (await client.get("/map")).json()["sightings"]
+    pins = real_ids((await client.get("/map")).json())["sightings"]
     assert {(p["lat"], p["lng"]) for p in pins} == {(a["lat"], a["lng"])} == {(b["lat"], b["lng"])}
     assert (a["lat"], a["lng"]) not in {(12.9660, 77.5940), (12.9690, 77.5960)}
     assert a["precision"] == "area" and a["cell_m"] == 1000.0

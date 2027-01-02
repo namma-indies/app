@@ -25,6 +25,7 @@ from app.embed import EMBED_DIM, MODEL_NAME
 from app.identical import link_identical
 from app.ids import uuid7
 from app.matching import resolve_sighting
+from tests.real_ids import real_ids
 
 SHA = "a" * 64
 OTHER_SHA = "b" * 64
@@ -346,7 +347,7 @@ async def test_the_dog_is_seen_once_on_every_public_surface(authed_client):
     assert dogs[0]["sighting_count"] == 1
     assert len(dogs[0]["photos"]) == 1
 
-    pins = (await client.get("/map")).json()["sightings"]
+    pins = real_ids((await client.get("/map")).json())["sightings"]
     assert [p["id"] for p in pins] == [str(first)]
 
     totals = (await client.get("/stats")).json()["totals"]

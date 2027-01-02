@@ -153,6 +153,11 @@ A grid cell rather than a jittered point, and that is the whole design: jitter
 averages away under repeated fetches, and leaks further the more sightings a dog
 has, so the best-documented animals end up the least protected. Snapping is a
 function of the input alone, so refreshing and aggregating both reveal nothing.
+Time follows the same line: someone else's sighting gives the **day** it was
+seen, never the time. Ids are uuid7 and a stored photo's link names its
+sighting, so either would give the time back. A view of other people's
+sightings therefore sends `app/opaque_ids.py` ids and `app/shared_photos.py`
+links, and sorts on what it sends. Moderators' views keep real ids and times.
 Still to come from issue #5: a named `area` polygon instead of a cell centre,
 plus the delay and marking-suppression dials.
 

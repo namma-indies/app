@@ -19,6 +19,7 @@ from app.ids import uuid7
 from app.media_purges import settled
 from tests.test_dogs_route import _post, _second_observer
 from tests.test_erasure import _as, _mentions, _pool, _rich_world, _surfaces
+from tests.real_ids import real_ids
 
 
 @pytest.fixture
@@ -146,13 +147,13 @@ async def test_keep_my_account_brings_everything_back_unchanged(authed_client, m
     _as(client, owner)
     assert (await client.post("/account/delete", json={"confirm": "delete"})).status_code == 200
     _as(client, viewer)
-    assert mine not in {s["id"] for s in (await client.get("/map")).json()["sightings"]}
+    assert mine not in {s["id"] for s in real_ids((await client.get("/map")).json())["sightings"]}
     _as(client, owner)
     r = await client.post("/account/delete/cancel")
     assert (r.status_code, r.json()["status"]) == (200, "active")
     assert mine in {s["id"] for s in (await client.get("/dex")).json()["sightings"]}
     _as(client, viewer)
-    assert mine in {s["id"] for s in (await client.get("/map")).json()["sightings"]}
+    assert mine in {s["id"] for s in real_ids((await client.get("/map")).json())["sightings"]}
     pool = await _pool(client)
     assert await accounts.purge_one(pool, get_storage()) is None
 

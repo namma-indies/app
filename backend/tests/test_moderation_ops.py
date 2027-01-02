@@ -7,6 +7,7 @@ from app.config import settings
 from app.ids import uuid7
 from app import moderator_alerts as alerts
 from tests.test_moderation import _post, _report, _pool, _make_moderator, _observer, _become, _status
+from tests.real_ids import real_ids
 
 
 @pytest.mark.parametrize("reason", ["people_privacy", "sexual_content", "illegal_content"])
@@ -15,7 +16,7 @@ async def test_severe_report_holds_after_one_report_and_alerts_now(authed_client
     sid = await _post(client)
     r = await _report(client, sid, reason=reason, note="Private evidence stays in the queue")
     assert r.json()["hidden"] is True
-    assert (await client.get("/map")).json()["sightings"] == []
+    assert real_ids((await client.get("/map")).json())["sightings"] == []
     async with (await _pool(client)).acquire() as conn:
         event = await conn.fetchrow("SELECT * FROM moderator_alerts")
         assert event["urgent"] and event["available_at"] == event["created_at"]
