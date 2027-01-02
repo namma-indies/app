@@ -1,7 +1,7 @@
 """How exactly a sighting's date is known.
 
-Revision ID: 0053_date_precision
-Revises: 0052_name_hidden
+Revision ID: 0054_date_precision
+Revises: 0053_public_name
 
 Akash, 2027-01-01: an old photo may be given a rough date ("summer 2023"), and
 it is shown as rough, never as an invented day.
@@ -13,8 +13,8 @@ date would read as an exact one.
 """
 from alembic import op
 
-revision = "0053_date_precision"
-down_revision = "0052_name_hidden"
+revision = "0054_date_precision"
+down_revision = "0053_public_name"
 branch_labels = None
 depends_on = None
 

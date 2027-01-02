@@ -176,7 +176,7 @@ class LaterNote(WireModel):
     state: Literal["transcribing", "reading", "done", "no_speech", "failed"]
 
 
-# How exactly captured_at is known (migration 0053). Anything but "exact" means
+# How exactly captured_at is known (migration 0054). Anything but "exact" means
 # captured_at is the middle of that period, and must be shown as the period.
 DatePrecision = Literal["exact", "day", "month", "season", "year"]
 

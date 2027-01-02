@@ -349,7 +349,7 @@ async def _cards(conn, storage: S3Storage, observer_id: UUID, *, only: UUID | No
             min(s.captured_at) AS first_seen,
             max(s.captured_at) AS last_seen,
             -- The same sightings' own precision: a first seen of "summer 2023"
-            -- must not be printed as a day (migration 0053).
+            -- must not be printed as a day (migration 0054).
             (array_agg(s.date_precision ORDER BY s.captured_at, s.id))[1] AS first_seen_precision,
             (array_agg(s.date_precision ORDER BY s.captured_at DESC, s.id DESC))[1] AS last_seen_precision,
             count(*) AS sighting_count,

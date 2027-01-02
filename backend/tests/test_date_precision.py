@@ -1,5 +1,5 @@
 """A rough date is stored with how rough it is, and never counted as a month it
-was not known to be in (migration 0053)."""
+was not known to be in (migration 0054)."""
 import io
 
 import pytest

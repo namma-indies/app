@@ -39,7 +39,7 @@ export function formatWhen(when: When, now: Date = new Date()): string {
 }
 
 /** How exactly a date is known. Anything but "exact" means the instant is only
- * the middle of that period (backend migration 0053). */
+ * the middle of that period (backend migration 0054). */
 export type DatePrecision = "exact" | "day" | "month" | "season" | "year";
 
 /** The seasons people here would name, by month (0 = January). */

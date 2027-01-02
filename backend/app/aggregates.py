@@ -155,7 +155,7 @@ def visible_to(viewer: str, alias: str = "s") -> str:
 # in whatever the session timezone is; 23:30 UTC on the 31st is the 1st here.
 _MONTH = "date_trunc('month', s.captured_at AT TIME ZONE 'Asia/Kolkata')"
 # A date known only to the season or year belongs to no one month (migration
-# 0053). Such a sighting is in every total and in no monthly bar.
+# 0054). Such a sighting is in every total and in no monthly bar.
 _MONTH_KNOWN = "s.date_precision NOT IN ('season','year')"
 
 # At most one area per sighting, per kind.
