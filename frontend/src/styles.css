@@ -951,6 +951,19 @@ button.companion:active .company-blank { transform: translate(1px, 1px); }
 .dog-section { border-top: 2px solid var(--line); padding-top: 0.55rem; display: flex; flex-direction: column; gap: 0.5rem; }
 .dog-section h3 { margin: 0; font-family: "Silkscreen", monospace; font-weight: 400; font-size: 0.56rem; color: var(--ink); }
 .dog-section.company { margin-top: 0; }
+.dog-suggested { font-size: 0.8rem; line-height: 1.55; color: var(--muted); overflow-wrap: anywhere; }
+.name-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+.name-list li { display: flex; align-items: baseline; gap: 0.5rem; }
+.name-list .who { flex: 1; min-width: 0; font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
+.name-list .who b { display: block; font-size: 1rem; color: var(--ink); }
+.name-list .link-btn { flex: none; font-size: 0.8rem; }
+.name-section .hint { margin: 0; text-align: left; }
+.name-form { display: flex; gap: 0.5rem; }
+.name-form input {
+  flex: 1; min-width: 0; font: inherit; font-size: 1rem; padding: 0.5rem;
+  border: 2px solid var(--line); border-radius: 3px; background: var(--panel); color: var(--ink);
+}
+.name-form .btn { flex: none; width: auto; }
 .dog-sightings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
 .dog-sighting { margin: 0; min-width: 0; }
 .dog-sighting img, .dog-sighting .recognised-blank {
@@ -959,6 +972,24 @@ button.companion:active .company-blank { transform: translate(1px, 1px); }
 }
 .dog-sighting.mine img { border-color: var(--accent); }
 .dog-sighting figcaption { font-size: 0.68rem; line-height: 1.3; color: var(--ink); opacity: 0.85; margin-top: 0.25rem; overflow-wrap: anywhere; }
+
+/* --- My street: who is around here, each once ------------------------------ */
+.dex-toggle button { padding-left: 0.2rem; padding-right: 0.2rem; white-space: nowrap; }
+.street { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.25rem; padding-bottom: 1.5rem; }
+.street .hint { margin: 0; text-align: left; }
+.street-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+.street-dog {
+  min-width: 0; padding: 0.4rem; text-align: left; cursor: pointer; color: inherit; font: inherit;
+  background: var(--panel); border: 3px solid var(--line); border-radius: 4px;
+  box-shadow: 3px 3px 0 var(--shadow); display: flex; flex-direction: column; gap: 0.35rem;
+}
+.street-dog:active { transform: translate(1px, 1px); }
+.street-dog img, .street-dog .recognised-blank {
+  width: 100%; aspect-ratio: 1; object-fit: cover; display: block;
+  border: 3px solid var(--line); border-radius: 3px; background: var(--frame);
+}
+.street-name { font-family: "Silkscreen", monospace; font-size: 0.72rem; color: var(--ink); overflow-wrap: anywhere; }
+.street-line { font-size: 0.78rem; line-height: 1.4; color: var(--muted); }
 
 .dog-share { flex: none; }
 

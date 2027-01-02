@@ -296,11 +296,11 @@ describe("loading and species wording", () => {
   });
   it.each(["cat", "dog"] as const)("names the species in the name note: %s", async (species) => {
     open({ ...detail, processing_state: "ready", groups: [{ instance_ids: ["a"], species }], animal_hints: undefined, instances: [{ ...detail.instances[0], species }] });
-    expect(await screen.findByText(`A name doesn’t decide which ${species} this is.`)).toBeInTheDocument();
+    expect(await screen.findByText(`A name doesn’t decide which ${species} this is. Once they’re recognised, others see it as a suggestion.`)).toBeInTheDocument();
   });
   it("says 'animal' when the upload has a dog and a cat", async () => {
     open({ ...detail, groups: [detail.groups[0], { instance_ids: ["b"], species: "cat" }] });
-    expect(await screen.findByText("A name doesn’t decide which animal this is.")).toBeInTheDocument();
+    expect(await screen.findByText("A name doesn’t decide which animal this is. Once they’re recognised, others see it as a suggestion.")).toBeInTheDocument();
   });
   it("falls back to the boxes' own labels for a server that sends no species", async () => {
     open({ ...detail, groups: [{ instance_ids: ["a", "c"] }, { instance_ids: ["b"] }], animal_hints: undefined,

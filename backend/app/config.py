@@ -683,6 +683,9 @@ class Settings(BaseSettings):
     # the whole cohort a way to flood moderators' "blocked by" counts.
     rl_block_times: int = 30
     rl_block_window_s: int = 86400
+    # Suggesting names for animals (app/names.py).
+    rl_name_times: int = 60
+    rl_name_window_s: int = 3600
     rl_voice_note_window_s: int = 3600
 
     # The reason rate limiting is in this change at all: this path had no

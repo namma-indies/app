@@ -27,6 +27,7 @@ import { getCaptures, type CaptureSummary } from "../captureApi";
 import ReportSheet from "../components/ReportSheet";
 import { speciesNoun } from "../species";
 import Dogs from "./Dogs";
+import MyStreet from "./MyStreet";
 import Recognised from "../components/Recognised";
 import { dogName, dogTitle } from "../dogLabel";
 import { useProcessingFeed } from "../useProcessingFeed";
@@ -125,7 +126,7 @@ function UploadEntry({ capture, onReview, onDeleted, onUnauthorized }: {
 export default function Dex({ onUnauthorized }: { onUnauthorized: () => void }) {
   // Matches have no tab of their own: they open from inside DOGS, where the
   // dog a verdict makes or grows shows up. FLAGS and POSTS live under ADMIN.
-  const [view, setView] = useState<"map" | "journal" | "dogs">("map");
+  const [view, setView] = useState<"map" | "street" | "journal" | "dogs">("map");
   const [selectedId, setSelected] = useState<string | null>(null);
   // An animal to open DOGS on, when someone follows a mention of them from a
   // recognition or a Journal entry. The DOGS tab itself opens on the list.
@@ -305,6 +306,9 @@ export default function Dex({ onUnauthorized }: { onUnauthorized: () => void }) 
         <button className={view === "map" ? "active" : ""} onClick={() => setView("map")}>
           MAP
         </button>
+        <button className={view === "street" ? "active" : ""} onClick={() => setView("street")}>
+          MY STREET
+        </button>
         <button className={view === "journal" ? "active" : ""} onClick={() => setView("journal")}>
           JOURNAL
         </button>
@@ -315,9 +319,9 @@ export default function Dex({ onUnauthorized }: { onUnauthorized: () => void }) 
 
       {/* What has been recognised since they last looked. Above the map and
           the Journal alike, since either is where someone lands; not over
-          DOGS, which is where its button sends them. Mounted afresh on the way
+          DOGS, which is where its button sends them, nor over MY STREET. Mounted afresh on the way
           back from DOGS, so a match confirmed there is told here. */}
-      {view !== "dogs" && <Recognised onSee={seeDog} onUnauthorized={onUnauthorized} />}
+      {(view === "map" || view === "journal") && <Recognised onSee={seeDog} onUnauthorized={onUnauthorized} />}
 
       {reviewCaptureId && <CaptureReview captureId={reviewCaptureId} laterNotes={laterNotesOffered(laterNotes) ? laterNotes : undefined} onClose={() => setReviewCaptureId(null)} onUnauthorized={onUnauthorized} onSaved={() => { setReviewCaptureId(null); captureFeed.refresh(); ownFeed.refresh(); sharedFeed.refresh(); }} />}
 
@@ -328,6 +332,8 @@ export default function Dex({ onUnauthorized }: { onUnauthorized: () => void }) 
 
       {view === "dogs" ? (
         <Dogs onUnauthorized={onUnauthorized} focusId={focusDog} />
+      ) : view === "street" ? (
+        <MyStreet own={sightings} onUnauthorized={onUnauthorized} />
       ) : view === "map" ? (
         <>
           <div className="scope-toggle">

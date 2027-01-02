@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getDog, HttpError, UnauthorizedError, type DogPage as Page, type DogPageSighting } from "../api";
+import NameSuggestions from "../components/NameSuggestions";
 import { apart } from "../components/Recognised";
 import ShareDog from "../components/ShareDog";
 import { dogName, dogNumber, dogTitle } from "../dogLabel";
@@ -31,6 +32,7 @@ function whenOf(s: DogPageSighting): string {
 export default function DogPage({
   id,
   onBack,
+  backLabel = "All dogs",
   onOpen,
   onUnauthorized,
   faces,
@@ -39,6 +41,8 @@ export default function DogPage({
   /** A face for each animal the list has loaded, for the company row. */
   faces?: Map<string, string | undefined>;
   onBack: () => void;
+  /** Where `onBack` goes, when that is not the list in DOGS. */
+  backLabel?: string;
   /** Open another animal's page (a companion). */
   onOpen: (id: string) => void;
   onUnauthorized: () => void;
@@ -64,7 +68,7 @@ export default function DogPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  const back = <button className="link-btn review-back" onClick={onBack}>← All dogs</button>;
+  const back = <button className="link-btn review-back" onClick={onBack}>← {backLabel}</button>;
   if (failed === "missing") return <div className="empty-state">{back}THIS ANIMAL ISN'T IN YOUR GUIDE</div>;
   if (failed) return <div className="empty-state">{back}COULDN'T LOAD THEM — TRY AGAIN</div>;
   if (page === null) return <div className="empty-state">OPENING THE ENTRY…</div>;
@@ -81,7 +85,7 @@ export default function DogPage({
     <article className="dog-page" aria-label={dogName(page)}>
       {back}
       <h2 className={page.name ? "dog-page-title" : "dog-page-title anon"}>{dogTitle(page)}</h2>
-      {page.photos[0] && <img className="dog-lead" src={page.photos[0]} alt={`${dogName(page)}, the latest photograph`} />}
+      {page.photos[0] && <img loading="lazy" className="dog-lead" src={page.photos[0]} alt={`${dogName(page)}, the latest photograph`} />}
 
       <div className="dog-meta">
         <div className="line">
@@ -100,13 +104,18 @@ export default function DogPage({
       {canShare && <button className="btn btn-secondary dog-share" onClick={() => setSharing(true)}>SHARE THIS {noun.toUpperCase()}</button>}
       {sharing && <ShareDog page={page} onClose={() => setSharing(false)} onUnauthorized={onUnauthorized} />}
 
+      {page.suggested_names && (
+        <NameSuggestions key={page.id} dog={page} names={page.suggested_names} onUnauthorized={onUnauthorized}
+          onChange={(suggested_names) => setPage((p) => (p?.id === page.id ? { ...p, suggested_names } : p))} />
+      )}
+
       {thenAndNow && (
         <section className="dog-section">
           <h3>THEN AND NOW</h3>
           <div className="recognised-pair">
             {[first, latest].map((s, n) => (
               <figure key={n} className="recognised-side">
-                <img src={s.thumb_url!} alt="" />
+                <img loading="lazy" src={s.thumb_url!} alt="" />
                 <figcaption>
                   {formatDay(whenOf(s)).toUpperCase()}
                   <span>{s.mine ? "YOU" : (s.observer ?? "someone else").toUpperCase()}</span>
@@ -124,7 +133,7 @@ export default function DogPage({
           <div className="company-row">
             {page.company.map((c) => (
               <button key={c.id} className="companion" onClick={() => onOpen(c.id)} aria-label={`Open ${dogNumber(c.number)}`}>
-                {faces?.get(c.id) ? <img src={faces.get(c.id)} alt="" /> : <div className="company-blank">🐾</div>}
+                {faces?.get(c.id) ? <img loading="lazy" src={faces.get(c.id)} alt="" /> : <div className="company-blank">🐾</div>}
                 <span className="company-name">{dogNumber(c.number)}</span>
                 {c.together > 1 && <span className="company-times">{c.together} TIMES</span>}
               </button>
@@ -138,7 +147,7 @@ export default function DogPage({
         <div className="dog-sightings">
           {page.sightings.map((s, n) => (
             <figure key={s.id ?? `other-${n}`} className={s.mine ? "dog-sighting mine" : "dog-sighting"}>
-              {s.thumb_url ? <img src={s.thumb_url} alt="" /> : <div className="recognised-blank">🐾</div>}
+              {s.thumb_url ? <img loading="lazy" src={s.thumb_url} alt="" /> : <div className="recognised-blank">🐾</div>}
               <figcaption>{caption(s)}</figcaption>
             </figure>
           ))}

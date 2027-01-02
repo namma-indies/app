@@ -10,11 +10,10 @@ producing them.
 Two things this deliberately does not do:
 
 * It does not name dogs. `individuals.name` exists and nothing sets it, because
-  naming needs rules first -- who may name, whether a name can change, and what
-  happens when two feeders call one animal different things. The schema is
-  ready (`named_by`, `named_at`); the policy is not. Cards show an identity
-  number until then, which is honest: the identity is the re-ID grouping, not
-  the label.
+  what settles a name is not decided (#4, #55, #56). Names people have
+  suggested are carried beside the number, as suggestions (app/names.py).
+  The number stays the title until then, which is honest: the identity is the
+  re-ID grouping, not the label.
 * It does not publish precise territory to everyone. See below.
 
 LOCATION
@@ -52,9 +51,10 @@ from app.auth.deps import require_observer
 from app.config import settings
 from app.deps import get_conn, get_storage
 from app.embed import EMBED_DIM, MODEL_NAME
+from app.names import suggested_names
 from app.reid_recipe import ACTIVE_RECIPE
 from app.name_privacy import shown_name
-from app.photos import thumb_key
+from app.shared_photos import thumb_urls
 from app.place_labels import labels_for
 from app.precision import resolve_precision
 from app.storage.s3 import S3Storage
@@ -255,8 +255,9 @@ async def get_dog(
     ruled out ("no 'usually here at 9pm'", issue #5). So your own sightings
     carry their time and their place, which you already know, and everyone
     else's carry the day they were seen and the photograph -- no time, no
-    place, not even the coarse cell the map would give. Their observer is
-    named as the card names them.
+    place, not even the coarse cell the map would give. Nor does their
+    photo's link say which sighting it is (app/shared_photos.py). Their
+    observer is named as the card names them.
 
     404 for an animal this viewer has no countable sighting of, exactly as
     they would be missing from `/dogs`.
@@ -280,7 +281,7 @@ async def get_dog(
         individual_id, observer_id, MAX_PAGE_SIGHTINGS)
     with_photo = [r for r in rows if r["s3_key"]]
     urls = dict(zip((r["id"] for r in with_photo),
-                    await storage.urls([thumb_key(r["s3_key"]) for r in with_photo])))
+                    await thumb_urls(storage, [(r["s3_key"], r["observer_id"] == observer_id) for r in with_photo])))
     mine = [r for r in rows if r["observer_id"] == observer_id]
     named = await labels_for(conn, [(r["lat"], r["lng"]) for r in mine if r["lat"] is not None])
     sightings = []
@@ -296,7 +297,9 @@ async def get_dog(
             "place": named.get((r["lat"], r["lng"])) if own and r["lat"] is not None else None,
             "thumb_url": urls.get(r["id"]),
         })
-    return {**cards[0], "sightings": sightings}
+    moderator = await conn.fetchval(
+        "SELECT trust_tier = 'moderator' AND NOT store_reviewer FROM observers WHERE id = $1", observer_id)
+    return {**cards[0], "sightings": sightings, "can_remove_names": bool(moderator)}
 
 
 @router.get("/dogs/{individual_id}/share-photo/{sighting_id}")
@@ -388,8 +391,8 @@ async def _cards(conn, storage: S3Storage, observer_id: UUID, *, only: UUID | No
     # so nothing hidden from the count -- a deleted account's, say -- shows here.
     photo_rows = await conn.fetch(
         f"""
-        SELECT individual_id, s3_key FROM (
-            SELECT s.individual_id, p.s3_key,
+        SELECT individual_id, s3_key, mine FROM (
+            SELECT s.individual_id, p.s3_key, s.observer_id = $3 AS mine,
                    -- p.id tiebreaks: photos of one sighting share created_at
                    -- exactly, so without it *which* photos appear on a card is
                    -- arbitrary and can change between loads.
@@ -436,9 +439,7 @@ async def _cards(conn, storage: S3Storage, observer_id: UUID, *, only: UUID | No
         ids, observer_id,
     )
 
-    # Sign every thumbnail over one client rather than one client per photo.
-    keys = [thumb_key(r["s3_key"]) for r in photo_rows]
-    urls = await storage.urls(keys)
+    urls = await thumb_urls(storage, [(r["s3_key"], r["mine"]) for r in photo_rows])
     photos: dict[UUID, list[str]] = {}
     for row, url in zip(photo_rows, urls):
         photos.setdefault(row["individual_id"], []).append(url)
@@ -449,6 +450,7 @@ async def _cards(conn, storage: S3Storage, observer_id: UUID, *, only: UUID | No
     named = await labels_for(conn, [(r["lat"], r["lng"]) for r in loc_rows])
     similar = await _look_alikes(conn, ids, observer_id)
     company = await _company(conn, ids, observer_id)
+    names = await suggested_names(conn, ids, observer_id)
 
     # A dog's descriptors come from many sightings that may disagree (one
     # observer says injured, a later one says healthy). Take the most frequent
@@ -517,6 +519,8 @@ async def _cards(conn, storage: S3Storage, observer_id: UUID, *, only: UUID | No
                 # Other animals photographed in the same frame as this one,
                 # most often first. A fact about uploads, unlike `looks_like`.
                 "company": company.get(d["id"], []),
+                # Suggestions, oldest first. None of them is the animal's name.
+                "suggested_names": names.get(d["id"], []),
             }
         )
     return out
