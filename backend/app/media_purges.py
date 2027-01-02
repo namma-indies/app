@@ -136,10 +136,5 @@ def purge_later(pool, storage, key: str) -> None:
 
 async def settled() -> None:
     """Wait for purges started here to finish (for tests)."""
-    while _running:
-        tasks = list(_running)
-        await asyncio.gather(*tasks, return_exceptions=True)
-        # Taken out here, not left to the done callback: when every task is
-        # already finished, gather returns without giving the loop a turn, the
-        # callback never runs, and this would spin for ever.
-        _running.difference_update(tasks)
+    from app.background import settle
+    await settle(_running)

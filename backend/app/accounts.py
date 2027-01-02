@@ -88,6 +88,7 @@ OBSERVER_COLUMNS: dict[str, str] = {
     "phone_hash": "emptied",
     "contact_enc": "emptied",
     "display_name": "emptied",
+    "public_name": "emptied",
     "trust_tier": "emptied",
     "home_geog": "emptied",
     "home_radius_m": "emptied",

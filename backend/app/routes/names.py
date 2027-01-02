@@ -71,7 +71,7 @@ async def suggest(individual_id: UUID, body: NameIn,
     """Suggest a name. It is shown as a suggestion; it does not name the animal."""
     if not any(ch.isalpha() for ch in body.name):
         raise HTTPException(422, "A name needs at least one letter.")
-    await check(conn, f"name:obs:{observer_id}", name_limit())
+    await check(conn, f"dog_name:obs:{observer_id}", name_limit())
     async with conn.transaction():
         await _lock(conn, individual_id, observer_id)
         seen = await _sees(conn, individual_id, observer_id)

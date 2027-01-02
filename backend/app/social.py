@@ -350,7 +350,5 @@ def purge_x_later(pool, post_id: str) -> None:
 
 async def x_settled() -> None:
     """Wait for X deletes started here to finish (for tests)."""
-    while _x_running:
-        tasks = list(_x_running)
-        await asyncio.gather(*tasks, return_exceptions=True)
-        _x_running.difference_update(tasks)  # see media_purges.settled
+    from app.background import settle
+    await settle(_x_running)

@@ -1,7 +1,7 @@
 """Reports about what an animal is called.
 
-Revision ID: 0053_name_reports
-Revises: 0052_name_hidden
+Revision ID: 0054_name_reports
+Revises: 0053_public_name
 
 A name is text one person writes and everyone sees, and until now the only
 thing that could be reported was a sighting. One row per person per name per
@@ -14,8 +14,8 @@ audit log like every other decision.
 """
 from alembic import op
 
-revision = "0053_name_reports"
-down_revision = "0052_name_hidden"
+revision = "0054_name_reports"
+down_revision = "0053_public_name"
 branch_labels = None
 depends_on = None
 
