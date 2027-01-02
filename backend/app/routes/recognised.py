@@ -82,7 +82,7 @@ async def get_recognised(
 
     rows = await conn.fetch(
         f"""
-        SELECT s.id, s.individual_id, s.captured_at, s.observer_id, s.species,
+        SELECT s.id, s.individual_id, s.captured_at, s.date_precision, s.observer_id, s.species,
                {shown_name('o')} AS display_name, i.number, i.name,
                (SELECT p.s3_key FROM photos p WHERE p.sighting_id = s.id
                  ORDER BY (p.id IS NOT DISTINCT FROM s.cover_photo_id) DESC, p.created_at, p.id
@@ -118,13 +118,15 @@ async def get_recognised(
                 "species": species.pop() if len(species) == 1 else None,
             },
             "recognised_at": recognised_at[individual_id],
-            "yours": {"id": str(yours["id"]), "captured_at": yours["captured_at"], "_key": yours["s3_key"]},
+            "yours": {"id": str(yours["id"]), "captured_at": yours["captured_at"],
+                      "date_precision": yours["date_precision"], "_key": yours["s3_key"]},
             "other": {
                 # Someone else's: the day, as on the animal's page. Midday rather
                 # than a bare date because installed apps read a moment here,
                 # and only ever show the day of it.
                 "captured_at": other["captured_at"] if other["observer_id"] == observer_id
                 else other["captured_at"].astimezone(timezone.utc).replace(hour=12, minute=0, second=0, microsecond=0),
+                "date_precision": other["date_precision"],
                 "mine": other["observer_id"] == observer_id,
                 # Named as the card and the map name them; never for your own.
                 "observer": None if other["observer_id"] == observer_id else other["display_name"],

@@ -29,6 +29,8 @@ describe("co-located observations", () => {
     const times = [...html.matchAll(/<div class="time">([^<]*)</g)].map((m) => m[1]);
     expect(times).toEqual(["12 Nov", "12 Nov · 7:40 am"]);
     expect(html).toContain("Sighting 1 · 12 Nov</summary>");
+    const rough = overlapPopupHtml([{ ...sightings[0], day: "2023-04-15", date_precision: "season" }]);
+    expect(rough).toContain('<div class="time">summer 2023</div>');
   });
 });
 

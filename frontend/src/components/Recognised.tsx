@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getRecognised, markRecognisedSeen, UnauthorizedError, type Recognition } from "../api";
 import { dogName, dogTitle } from "../dogLabel";
-import { formatDay } from "../formatWhen";
+import { dayKnown, formatTakenDay, type DatePrecision } from "../formatWhen";
 import { haptic } from "../haptics";
 import { speciesNoun } from "../species";
 
@@ -48,12 +48,12 @@ export function knownLine(r: Recognition): string {
   return parts.join(" ");
 }
 
-function Side({ src, when, who }: { src: string | null; when: string; who: string }) {
+function Side({ src, when, precision, who }: { src: string | null; when: string; precision?: DatePrecision; who: string }) {
   return (
     <figure className="recognised-side">
       {src ? <img src={src} alt="" /> : <div className="recognised-blank">🐾</div>}
       <figcaption>
-        {formatDay(when).toUpperCase()}
+        {formatTakenDay(when, precision).toUpperCase()}
         <span>{who}</span>
       </figcaption>
     </figure>
@@ -112,9 +112,9 @@ export default function Recognised({
 
   const { yours, other } = current;
   const yoursFirst = +new Date(yours.captured_at) <= +new Date(other.captured_at);
-  const mine = <Side key="yours" src={yours.thumb_url} when={yours.captured_at} who="YOU" />;
+  const mine = <Side key="yours" src={yours.thumb_url} when={yours.captured_at} precision={yours.date_precision} who="YOU" />;
   const theirs = (
-    <Side key="other" src={other.thumb_url} when={other.captured_at}
+    <Side key="other" src={other.thumb_url} when={other.captured_at} precision={other.date_precision}
       who={other.mine ? "YOU" : (other.observer ?? "SOMEONE ELSE").toUpperCase()} />
   );
   const position = total - queue.length + 1;
@@ -128,14 +128,14 @@ export default function Recognised({
         {total > 1 && <span className="recognised-count">{position} / {total}</span>}
       </div>
       <p className="recognised-says">
-        Your sighting from {formatDay(yours.captured_at)} is
+        Your sighting from {formatTakenDay(yours.captured_at, yours.date_precision)} is
         <strong className={current.individual.name ? "" : "anon"}>{dogTitle(current.individual)}</strong>
       </p>
       <div className="recognised-pair">
         {yoursFirst ? [mine, theirs] : [theirs, mine]}
       </div>
       <div className="recognised-apart">
-        THE SAME {speciesNoun(current.individual.species).toUpperCase()} · {apart(yours.captured_at, other.captured_at)}
+        THE SAME {speciesNoun(current.individual.species).toUpperCase()}{dayKnown(yours.date_precision) && dayKnown(other.date_precision) && ` · ${apart(yours.captured_at, other.captured_at)}`}
       </div>
       {known && <p className="recognised-known">{known}</p>}
       {last && more > 0 && (

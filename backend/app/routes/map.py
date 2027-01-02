@@ -115,6 +115,7 @@ async def get_map(
         SELECT DISTINCT ON (s.id)
             s.id,
             s.captured_at,
+            s.date_precision,
             ST_Y(s.geog::geometry) AS lat,
             ST_X(s.geog::geometry) AS lng,
             s.geo_accuracy_m,
@@ -221,6 +222,10 @@ async def get_map(
                 "captured_at": row["captured_at"] if mine else _start_of(day),
                 # Set when the day is all there is to show.
                 "day": None if mine else day.isoformat(),
+                # Never "exact" beside a start-of-day moment: a client that knows
+                # precisions then shows the day without reading `day`.
+                "date_precision": "day" if not mine and row["date_precision"] == "exact"
+                else row["date_precision"],
                 "lat": where.lat if where else None,
                 "lng": where.lng if where else None,
                 # Withheld along with the coordinate. A 6 m accuracy beside a

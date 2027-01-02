@@ -3,7 +3,7 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { MappableSighting } from "../api";
 import { processingLabel } from "../processing";
-import { formatDay, formatWhen } from "../formatWhen";
+import { formatTaken, formatTakenDay } from "../formatWhen";
 import { speciesNoun } from "../species";
 import { locateQuietly } from "../capture/geolocate";
 import { homeFrame, type Place } from "./mapFrame";
@@ -66,7 +66,7 @@ function toFeature(s: MappableSighting): GeoJSON.Feature<GeoJSON.Point> {
       thumb: s.photos[0]?.thumb_url ?? "",
       species: s.species ?? "",
       // Local midnight, so the day reads the same in every timezone.
-      time: s.day ? formatDay(`${s.day}T00:00:00`) : formatWhen(s.captured_at),
+      time: s.day ? formatTakenDay(`${s.day}T00:00:00`, s.date_precision) : formatTaken(s.captured_at, s.date_precision),
       note: attrs.note ?? "",
       tags: tags.join("|"),
       // Who logged it, shown on tapping a sighting and never on the pin

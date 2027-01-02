@@ -154,6 +154,9 @@ def visible_to(viewer: str, alias: str = "s") -> str:
 # Bangalore. `captured_at` is timestamptz and date_trunc would otherwise bucket
 # in whatever the session timezone is; 23:30 UTC on the 31st is the 1st here.
 _MONTH = "date_trunc('month', s.captured_at AT TIME ZONE 'Asia/Kolkata')"
+# A date known only to the season or year belongs to no one month (migration
+# 0054). Such a sighting is in every total and in no monthly bar.
+_MONTH_KNOWN = "s.date_precision NOT IN ('season','year')"
 
 # At most one area per sighting, per kind.
 #
@@ -229,7 +232,7 @@ async def city_months(conn) -> list[dict]:
             COUNT(*) AS sightings,
             COUNT(DISTINCT s.individual_id) AS confirmed_individuals
         FROM sightings s
-        WHERE {countable_sighting()}
+        WHERE {countable_sighting()} AND {_MONTH_KNOWN}
         GROUP BY 1
         ORDER BY 1
         """
@@ -250,7 +253,7 @@ async def area_rows(conn, kind: str) -> list[dict]:
             COUNT(*) AS sightings,
             COUNT(DISTINCT s.individual_id) AS confirmed_individuals,
             COUNT(DISTINCT s.observer_id) AS observers,
-            to_char(MAX({_MONTH}), 'YYYY-MM') AS last_active_month
+            to_char(MAX({_MONTH}) FILTER (WHERE {_MONTH_KNOWN}), 'YYYY-MM') AS last_active_month
         FROM sightings s
         {_area_lateral()}
         WHERE {countable_sighting()} AND a.id IS NOT NULL
@@ -296,7 +299,7 @@ async def area_months(conn, area_id: UUID, kind: str) -> list[dict]:
             COUNT(DISTINCT s.observer_id) AS observers
         FROM sightings s
         {_area_lateral()}
-        WHERE {countable_sighting()} AND a.id = $2
+        WHERE {countable_sighting()} AND a.id = $2 AND {_MONTH_KNOWN}
         GROUP BY 1
         ORDER BY 1
         """,

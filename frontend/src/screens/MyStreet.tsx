@@ -6,7 +6,7 @@ import {
 import { howToReEnable, locate, locateQuietly } from "../capture/geolocate";
 import type { Place } from "../components/mapFrame";
 import { dogName } from "../dogLabel";
-import { formatDay } from "../formatWhen";
+import { formatTakenDay, type DatePrecision } from "../formatWhen";
 import { isAround, whereAround } from "../street";
 import { speciesNoun } from "../species";
 import { onVisibilityChanged } from "../visibility";
@@ -24,7 +24,7 @@ import DogPage from "./DogPage";
  *
  * Where the person is standing is compared here and sent nowhere. */
 
-const day = (d: string) => formatDay(`${d}T00:00:00`);
+const day = (d: string, precision?: DatePrecision) => formatTakenDay(`${d}T00:00:00`, precision);
 
 /** Where they last logged an animal, for when the device won't say. */
 function lastLogged(own: Sighting[]): Place | null {
@@ -122,7 +122,7 @@ export default function MyStreet({ own, onUnauthorized }: { own: Sighting[]; onU
             <button key={d.id} className="street-dog" onClick={() => setOpenId(d.id)} aria-label={`${dogName(d)}: open their page`}>
               {d.photos[0] ? <img loading="lazy" src={d.photos[0]} alt="" /> : <div className="recognised-blank">🐾</div>}
               <span className="street-name">{dogName(d)}</span>
-              <span className="street-line">last seen {day(d.last_seen)}<br />{whereAround(here, d)}</span>
+              <span className="street-line">last seen {day(d.last_seen, d.last_seen_precision)}<br />{whereAround(here, d)}</span>
             </button>
           ))}
         </div>
@@ -137,7 +137,7 @@ export default function MyStreet({ own, onUnauthorized }: { own: Sighting[]; onU
             {unmatched.map((s, n) => (
               <figure key={n} className={s.mine ? "dog-sighting mine" : "dog-sighting"}>
                 {s.thumb_url ? <img loading="lazy" src={s.thumb_url} alt={`${speciesNoun(s.species)} sighting`} /> : <div className="recognised-blank">🐾</div>}
-                <figcaption>{day(s.day)} · {s.mine ? "you" : s.observer ?? "someone else"}<br />{whereAround(here, s)}</figcaption>
+                <figcaption>{day(s.day, s.date_precision)} · {s.mine ? "you" : s.observer ?? "someone else"}<br />{whereAround(here, s)}</figcaption>
               </figure>
             ))}
           </div>

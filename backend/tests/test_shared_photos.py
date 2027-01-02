@@ -89,6 +89,12 @@ async def test_the_map_gives_the_day_and_keeps_the_time_to_yourself(authed_clien
         assert p["day"] == "2026-07-18"
         # A moment, for installed apps, that stands for the day.
         assert p["captured_at"] == "2026-07-18T00:00:00+05:30"
+        assert p["date_precision"] == "day"
+    assert own["date_precision"] == "exact"
+    async with (await _pool(client)).acquire() as c:
+        await c.execute("UPDATE sightings SET date_precision='season' WHERE observer_id <> $1", me)
+    pins = (await client.get("/map")).json()["sightings"]
+    assert {p["date_precision"] for p in pins if not p["mine"]} == {"season"}, "a rough date stays rough"
 
 
 @pytest.mark.asyncio

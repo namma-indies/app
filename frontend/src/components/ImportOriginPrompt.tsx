@@ -6,19 +6,13 @@ import {
   resolveCapturedAt,
   type ImportOrigin,
 } from "../capture/importOrigin";
+import type { GivenDate } from "../capture/roughDate";
+import WhenPicker from "./WhenPicker";
 import LocationPicker from "./LocationPicker";
 
 /** "2026-08-05T18:42:11" -> "2026-08-05T18:42", which is what the input wants. */
 function toInputValue(local: string | null): string {
   return local?.slice(0, 16) ?? "";
-}
-
-function nowInputValue(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours(),
-  )}:${pad(d.getMinutes())}`;
 }
 
 export default function ImportOriginPrompt({
@@ -38,30 +32,31 @@ export default function ImportOriginPrompt({
       : null,
   );
   const [placeFromFile, setPlaceFromFile] = useState(md.has_location);
-  const [when, setWhen] = useState(toInputValue(md.captured_at_local));
+  const [when, setWhen] = useState<GivenDate | null>(() =>
+    md.captured_at_local ? { local: toInputValue(md.captured_at_local), precision: "exact" } : null,
+  );
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function confirm() {
     // Preserve seconds and the file's offset when its displayed time is unchanged.
-    const fromFile = when === toInputValue(md.captured_at_local) && md.has_date;
+    const fromFile = md.has_date && when?.precision === "exact" && when.local === toInputValue(md.captured_at_local);
     const capturedAt = resolveCapturedAt(
-      fromFile ? md.captured_at_local : when,
+      fromFile ? md.captured_at_local : when?.local ?? null,
       fromFile ? md.utc_offset_minutes : null,
     );
     if (!capturedAt) {
-      setError("Please give a rough date and time.");
+      setError("Please give a date, even a rough one.");
       return;
     }
     if (new Date(capturedAt).getTime() > Date.now()) {
       setError("Please choose a date and time that isn't in the future.");
       return;
     }
-    onConfirm(
-      placeFromFile && place
-        ? originFromExif(capturedAt, place.lat, place.lng)
-        : originFromPerson(capturedAt, place),
-    );
+    const origin = placeFromFile && place
+      ? originFromExif(capturedAt, place.lat, place.lng)
+      : originFromPerson(capturedAt, place);
+    onConfirm(when && when.precision !== "exact" ? { ...origin, date_precision: when.precision } : origin);
   }
 
   if (picking) {
@@ -93,13 +88,8 @@ export default function ImportOriginPrompt({
 
         <div className="field-group">
           <label htmlFor="import-when">roughly when was it taken?</label>
-          <input
-            id="import-when"
-            type="datetime-local"
-            value={when}
-            max={nowInputValue()}
-            onChange={(e) => { setWhen(e.target.value); setError(null); }}
-          />
+          <WhenPicker id="import-when" label="roughly when was it taken?" initial={toInputValue(md.captured_at_local)}
+            onChange={(given) => { setWhen(given); setError(null); }} />
           <p className="hint">Times you enter use this device's time zone.</p>
         </div>
 

@@ -47,6 +47,7 @@ async def get_dex(
         SELECT
             s.id AS sighting_id,
             s.captured_at,
+            s.date_precision,
             ST_Y(s.geog::geometry) AS lat,
             ST_X(s.geog::geometry) AS lng,
             s.geo_accuracy_m,
@@ -94,6 +95,7 @@ async def get_dex(
             sightings[sid] = {
                 "id": sid,
                 "captured_at": row["captured_at"],
+                "date_precision": row["date_precision"],
                 "lat": row["lat"],
                 "lng": row["lng"],
                 "geo_accuracy_m": row["geo_accuracy_m"],

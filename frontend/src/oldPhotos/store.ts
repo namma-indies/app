@@ -13,6 +13,7 @@
  */
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { PhotoMetadata } from "../api";
+import type { GivenDate } from "../capture/roughDate";
 import { originFromExif, originFromPerson, resolveCapturedAt, type ImportOrigin } from "../capture/importOrigin";
 
 type Bytes = { bytes: ArrayBuffer; type: string };
@@ -31,7 +32,7 @@ export interface OldPhoto {
    * yet" and "says nothing" look the same offline and must not be confused. */
   md: PhotoMetadata | null;
   /** What the person filled in, kept apart from `md` so it can be undone. */
-  when?: string;
+  when?: GivenDate;
   place?: { lat: number; lng: number };
   placeless?: boolean;
   state: "draft" | "queued" | "failed";
@@ -173,7 +174,7 @@ export function fileDate(md: PhotoMetadata | null): string | null {
 
 /** When it was taken: the person's answer, else the file's. */
 export function takenAt(photo: OldPhoto): string | null {
-  return photo.when ? resolveCapturedAt(photo.when, null) : fileDate(photo.md);
+  return photo.when ? resolveCapturedAt(photo.when.local, null) : fileDate(photo.md);
 }
 
 function filePlace(md: PhotoMetadata | null): { lat: number; lng: number } | null {
@@ -187,6 +188,11 @@ export function hasPlace(photo: OldPhoto): boolean {
 /** What to record, or null while something is still missing. Never filled in
  * with here-and-now: these feed the 1 km search that matches dogs. */
 export function originOf(photo: OldPhoto): ImportOrigin | null {
+  const origin = exactOriginOf(photo);
+  return origin && photo.when ? { ...origin, date_precision: photo.when.precision } : origin;
+}
+
+function exactOriginOf(photo: OldPhoto): ImportOrigin | null {
   const at = photo.md && takenAt(photo);
   if (!at) return null;
   // A place set by hand wins over the file's, as in the single import.

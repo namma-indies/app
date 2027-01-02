@@ -85,7 +85,7 @@ async def list_shared(
     must see exactly what would be posted, not a thumbnail of it."""
     rows = await conn.fetch(
         """
-        SELECT s.id, s.captured_at, s.species, o.x_handle
+        SELECT s.id, s.captured_at, s.date_precision, s.species, o.x_handle
         FROM sightings s
         LEFT JOIN captures c ON c.id = s.capture_id
         JOIN observers o ON o.id = COALESCE(c.observer_id, s.observer_id)
@@ -111,6 +111,7 @@ async def list_shared(
         items.append({
             "sighting_id": str(r["id"]),
             "captured_at": r["captured_at"].isoformat(),
+            "date_precision": r["date_precision"],
             "species": r["species"],
             "handle": r["x_handle"],
             "area": area,
