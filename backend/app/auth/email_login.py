@@ -124,12 +124,20 @@ async def absorb_passcode_observers(
                WHERE id = $1 AND NOT name_hidden
                  AND EXISTS (SELECT 1 FROM observers WHERE id = ANY($2::uuid[]) AND name_hidden)""",
             target, ids)
+        # And a name they chose comes with them, unless they chose one here.
+        await conn.execute(
+            """UPDATE observers SET updated_at = now(), public_name =
+                   (SELECT public_name FROM observers WHERE id = ANY($2::uuid[]) AND public_name IS NOT NULL
+                    ORDER BY updated_at DESC, id LIMIT 1)
+               WHERE id = $1 AND public_name IS NULL
+                 AND EXISTS (SELECT 1 FROM observers WHERE id = ANY($2::uuid[]) AND public_name IS NOT NULL)""",
+            target, ids)
         # A typed name is not proof of consent by the verified account owner.
         await conn.execute("DELETE FROM account_consents WHERE observer_id = ANY($1::uuid[])", ids)
         # Retire rather than delete: the row is evidence of how the data arrived,
         # and soft-deleting keeps this idempotent on a second sign-in.
         await conn.execute(
-            "UPDATE observers SET deleted_at = now(), updated_at = now() "
+            "UPDATE observers SET deleted_at = now(), updated_at = now(), public_name = NULL "
             "WHERE id = ANY($1::uuid[])",
             ids,
         )

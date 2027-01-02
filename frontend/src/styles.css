@@ -1794,4 +1794,10 @@ audio { accent-color: var(--accent); }
   font: inherit;
   font-weight: 600;
 }
+.name-prompt { margin: 8px 16px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 8px; font-size: .9rem; }
+.name-prompt p { margin: 0 0 6px; }
+.name-prompt .link-btn { margin-right: 14px; }
+.name-form { display: flex; gap: 8px; margin: 6px 0 4px; }
+.name-form input { flex: 1; min-width: 0; border: 2px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); padding: .5rem .6rem; font: inherit; }
+.name-form .btn { flex: none; width: auto; }
 .sync-delay { margin: 8px 16px; padding: 12px; border: 1px solid currentColor; border-radius: 8px; font-size: .9rem; }
