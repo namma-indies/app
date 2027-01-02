@@ -50,6 +50,7 @@ from app.aggregates import capture_public
 from app.config import settings
 from app.deps import get_conn, get_storage
 from app.detect_reid import DETECTOR_NAME
+from app.name_privacy import staff_name
 from app.photos import thumb_key
 from app.storage.s3 import S3Storage
 
@@ -216,7 +217,7 @@ async def held_queue(
                c.attrs->>'note' AS note,
                (SELECT array_agg(DISTINCT s.attrs->>'known_name') FILTER (WHERE s.attrs->>'known_name' IS NOT NULL)
                 FROM sightings s WHERE s.capture_id = c.id) AS known_names,
-               c.observer_id, o.display_name AS observer,
+               c.observer_id, {staff_name('o')} AS observer,
                ARRAY(SELECT f.s3_key FROM ({frames_sql("c.id")}) f LIMIT $2) AS keys,
                ARRAY(SELECT f.flagged FROM ({frames_sql("c.id")}) f LIMIT $2) AS flagged,
                (SELECT count(*) FROM ({frames_sql("c.id")}) f) AS frame_count

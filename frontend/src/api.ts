@@ -830,6 +830,10 @@ export async function markRecognisedSeen(recognisedAt: string): Promise<void> {
 export interface Me {
   id: string;
   display_name: string | null;
+  /** The name other people see; null when they see "someone". */
+  shown_name?: string | null;
+  /** The name they chose in the app; null until they have. */
+  public_name?: string | null;
   /** They keep their name from other people; absent on an older server. */
   name_hidden?: boolean;
   is_moderator: boolean;
@@ -857,6 +861,11 @@ export async function setNoteLanguage(language: NoteLanguage): Promise<{ note_la
     body: JSON.stringify({ language }),
   });
   return handle(res);
+}
+
+/** Choose the name other people see. Rejects with why, when it can't be used. */
+export async function setPublicName(name: string): Promise<{ public_name: string }> {
+  return handleWithDetail(await sendJson("/me/name", "PUT", { name }));
 }
 
 /** Keep your name off what other people see, or show it again. */

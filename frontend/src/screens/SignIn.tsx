@@ -219,7 +219,8 @@ export default function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
           </form>
           <p className="hint">
             Using your email as your name means your sightings follow you when
-            you later sign in properly.
+            you later sign in properly. Other people never see it: you choose
+            the name they see once you're in.
           </p>
           <div className="signin-or">or</div>
           <button className="btn btn-secondary" onClick={() => { setMode("email"); setError(null); }}>
